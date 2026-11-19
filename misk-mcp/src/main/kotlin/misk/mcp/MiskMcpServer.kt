@@ -8,10 +8,14 @@ import misk.mcp.config.McpServerConfig
 import misk.mcp.config.asIcon
 import misk.mcp.internal.McpDispatcher
 import misk.mcp.internal.UriTemplate
+import misk.mcp.protocol.EmptyJsonObject
 import misk.mcp.protocol.Implementation
 import misk.mcp.protocol.Prompt
+import misk.mcp.protocol.PromptReference
+import misk.mcp.protocol.Reference
 import misk.mcp.protocol.Resource
 import misk.mcp.protocol.ResourceTemplate
+import misk.mcp.protocol.ResourceTemplateReference
 import misk.mcp.protocol.ServerCapabilities
 import misk.mcp.protocol.Tool
 import misk.mcp.protocol.ToolAnnotations
@@ -59,11 +63,18 @@ internal constructor(
   resources: Set<McpResource>,
   resourceTemplates: Set<McpResourceTemplate>,
   prompts: Set<McpPrompt>,
+  completionProviders: Set<McpCompletionProvider>,
   private val instructionsProvider: Provider<String>? = null,
   internal val mcpMetrics: McpMetrics,
 ) {
   val serverInfo: Implementation =
-    Implementation(name = name, version = version, icons = config.icons.map { it.asIcon() }.ifEmpty { null })
+    Implementation(
+      name = name,
+      version = version,
+      title = config.title,
+      websiteUrl = config.website_url,
+      icons = config.icons.map { it.asIcon() }.ifEmpty { null },
+    )
 
   val capabilities: ServerCapabilities =
     ServerCapabilities(
@@ -71,6 +82,7 @@ internal constructor(
       resources =
         if (resources.isNotEmpty() || resourceTemplates.isNotEmpty()) ServerCapabilities.Resources() else null,
       prompts = if (prompts.isNotEmpty()) ServerCapabilities.Prompts() else null,
+      completions = if (completionProviders.isNotEmpty()) EmptyJsonObject else null,
     )
 
   val instructions: String?
@@ -87,6 +99,24 @@ internal constructor(
 
   internal val prompts: Map<String, RegisteredPrompt> =
     prompts.associate { it.name to RegisteredPrompt(it, it.toPrompt()) }
+
+  internal val completionProviders: Map<String, McpCompletionProvider> =
+    completionProviders.associateBy { provider ->
+      val ref = provider.ref
+      val registered =
+        when (ref) {
+          is PromptReference -> ref.name in this.prompts
+          is ResourceTemplateReference -> this.resourceTemplates.any { it.definition.uriTemplate == ref.uri }
+        }
+      require(registered) { "${provider::class.simpleName} completes ${ref.key}, which server $name doesn't serve" }
+      ref.key
+    }
+
+  init {
+    require(this.completionProviders.size == completionProviders.size) {
+      "Server $name has more than one completion provider for the same prompt or resource template"
+    }
+  }
 
   internal val dispatcher = McpDispatcher(this)
 
@@ -106,6 +136,8 @@ internal constructor(
 private fun McpTool<*>.toTool() =
   Tool(
     name = name,
+    title = title,
+    icons = icons.ifEmpty { null },
     inputSchema = inputSchema,
     description = description,
     outputSchema = outputSchema,
@@ -120,9 +152,33 @@ private fun McpTool<*>.toTool() =
     meta = meta,
   )
 
-private fun McpResource.toResource() = Resource(uri = uri, name = name, description = description, mimeType = mimeType)
+private fun McpResource.toResource() =
+  Resource(
+    uri = uri,
+    name = name,
+    title = title,
+    icons = icons.ifEmpty { null },
+    description = description,
+    mimeType = mimeType,
+  )
 
 private fun McpResourceTemplate.toResourceTemplate() =
-  ResourceTemplate(uriTemplate = uriTemplate, name = name, description = description, mimeType = mimeType)
+  ResourceTemplate(
+    uriTemplate = uriTemplate,
+    name = name,
+    title = title,
+    icons = icons.ifEmpty { null },
+    description = description,
+    mimeType = mimeType,
+  )
 
-private fun McpPrompt.toPrompt() = Prompt(name = name, description = description, arguments = arguments)
+private fun McpPrompt.toPrompt() =
+  Prompt(name = name, title = title, icons = icons.ifEmpty { null }, description = description, arguments = arguments)
+
+/** Identifies a prompt or resource template for completion. */
+internal val Reference.key: String
+  get() =
+    when (this) {
+      is PromptReference -> "$type:$name"
+      is ResourceTemplateReference -> "$type:$uri"
+    }
