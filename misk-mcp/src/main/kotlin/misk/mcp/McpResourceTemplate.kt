@@ -3,7 +3,7 @@ package misk.mcp
 import misk.annotation.ExperimentalMiskApi
 import misk.mcp.protocol.Icon
 import misk.mcp.protocol.ReadResourceRequest
-import misk.mcp.protocol.ReadResourceResult
+import misk.mcp.protocol.ResourceResponse
 
 /**
  * Abstraction for a resource template in the Model Context Protocol (MCP) specification.
@@ -115,9 +115,10 @@ interface McpResourceTemplate {
    * @param variables Map of extracted URI template variable names to their matched values. For example, template
    *   `schema://database/{tableName}` matched against `schema://database/users` produces `mapOf("tableName" to
    *   "users")`.
-   * @return The resource content with appropriate MIME type and encoding
+   * @return The resource content with appropriate MIME type and encoding, or [misk.mcp.inputRequired]'s result to ask
+   *   the client for more input
    * @throws misk.mcp.protocol.McpException to end the request with that JSON-RPC error. Any other exception ends it
    *   with `-32603`.
    */
-  suspend fun handler(request: ReadResourceRequest, variables: Map<String, String>): ReadResourceResult
+  suspend fun handler(request: ReadResourceRequest, variables: Map<String, String>): ResourceResponse
 }
