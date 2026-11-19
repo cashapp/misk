@@ -17,7 +17,9 @@ import misk.mcp.protocol.CallToolResult
 import misk.mcp.protocol.ContentBlock
 import misk.mcp.protocol.EmptyJsonObject
 import misk.mcp.protocol.Icon
+import misk.mcp.protocol.InputRequiredResult
 import misk.mcp.protocol.TextContent
+import misk.mcp.protocol.ToolResponse
 import misk.mcp.protocol.ToolSchema
 
 /**
@@ -211,30 +213,20 @@ abstract class McpTool<I : Any> {
   internal open val outputSchema: ToolSchema? = null
 
   @OptIn(InternalSerializationApi::class)
-  internal suspend fun handler(request: CallToolRequest): CallToolResult {
-    // Parse the input arguments from the request
+  internal suspend fun handler(request: CallToolRequest): ToolResponse {
     val parsedInput =
       try {
         (request.arguments ?: EmptyJsonObject).decode(inputType.serializer().cast<I>())
       } catch (e: SerializationException) {
-        return ToolResult(
-            TextContent(
-              "Failed to parse input for tool '$name'. " + "Expected input type: $inputType. " + "Error: ${e.message}"
-            ),
-            isError = true,
-          )
-          .toCallToolResult()
+        return invalidInput(e)
       } catch (e: IllegalArgumentException) {
-        return ToolResult(
-            TextContent(
-              "Failed to parse input for tool '$name'. " + "Expected input type: $inputType. " + "Error: ${e.message}"
-            ),
-            isError = true,
-          )
-          .toCallToolResult()
+        return invalidInput(e)
       }
-    return handle(parsedInput).toCallToolResult()
+    return handle(parsedInput).toResponse()
   }
+
+  private fun invalidInput(e: Exception) =
+    CallToolResult.error("Failed to parse input for tool '$name'. Expected input type: $inputType. Error: ${e.message}")
 
   sealed interface ToolResult {
     val isError: Boolean
@@ -270,12 +262,35 @@ abstract class McpTool<I : Any> {
     _meta: T? = null,
   ): ToolResult = ToolResult(results, isError, _meta.encode())
 
-  /** Converts [result] as the server does, for [misk.mcp.testing.callForTest]. */
-  internal fun encodeResult(result: ToolResult): CallToolResult = result.toCallToolResult()
+  /** Ends this call by asking the client for more input. See [misk.mcp.inputRequired]. */
+  @ConsistentCopyVisibility
+  data class InputRequiredToolResult @PublishedApi internal constructor(val result: InputRequiredResult) : ToolResult {
+    override val isError: Boolean
+      get() = false
 
-  @OptIn(ExperimentalMiskApi::class)
-  protected fun ToolResult.toCallToolResult(): CallToolResult =
+    override val _meta: JsonObject
+      get() = result.meta ?: EmptyJsonObject
+  }
+
+  /**
+   * Asks the client for the input that [block] requests, then to call this tool again. Return its result from [handle].
+   * See [misk.mcp.inputRequired].
+   */
+  protected suspend fun inputRequired(block: InputRequests.() -> Unit): ToolResult =
+    InputRequiredToolResult(misk.mcp.inputRequired(block))
+
+  /** Like [inputRequired], and also hands [state] to the next round, where [requestState] returns it. */
+  protected suspend inline fun <reified S : Any> inputRequired(
+    state: S,
+    noinline block: InputRequests.() -> Unit = {},
+  ): ToolResult = InputRequiredToolResult(misk.mcp.inputRequired(state, block))
+
+  /** Converts [result] as the server does, for [misk.mcp.testing.callForTest]. */
+  internal fun encodeResult(result: ToolResult): ToolResponse = result.toResponse()
+
+  private fun ToolResult.toResponse(): ToolResponse =
     when (this) {
+      is InputRequiredToolResult -> result
       is PromptToolResult -> {
         // The spec requires structured results from a tool with an output schema, except for errors
         check(isError || outputSchema == null) {

@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import misk.annotation.ExperimentalMiskApi
 import misk.mcp.protocol.CallToolRequest
 import misk.mcp.protocol.CallToolRequestParams
+import misk.mcp.protocol.CallToolResult
 import misk.mcp.protocol.TextContent
 import org.junit.jupiter.api.Test
 
@@ -51,7 +52,7 @@ class McpToolHandleArgumentsTest {
 
   @Test
   fun `handler decodes omitted arguments for McpToolEmptyInput`() = runTest {
-    val result = PingTool().handler(CallToolRequest(CallToolRequestParams(name = "ping")))
+    val result = PingTool().call(CallToolRequest(CallToolRequestParams(name = "ping")))
 
     assertNotEquals(true, result.isError)
     assertEquals("pong", (result.content.single() as TextContent).text)
@@ -59,7 +60,7 @@ class McpToolHandleArgumentsTest {
 
   @Test
   fun `handler decodes omitted arguments for StructuredMcpToolEmptyInput`() = runTest {
-    val result = StatusTool().handler(CallToolRequest(CallToolRequestParams(name = "status")))
+    val result = StatusTool().call(CallToolRequest(CallToolRequestParams(name = "status")))
 
     assertNotEquals(true, result.isError)
     assertEquals(StatusOutput(status = "ok"), assertNotNull(result.structuredContent).decode<StatusOutput>())
@@ -67,7 +68,7 @@ class McpToolHandleArgumentsTest {
 
   @Test
   fun `handler decodes omitted arguments when input properties have defaults`() = runTest {
-    val result = DefaultedTool().handler(CallToolRequest(CallToolRequestParams(name = "list_items")))
+    val result = DefaultedTool().call(CallToolRequest(CallToolRequestParams(name = "list_items")))
 
     assertNotEquals(true, result.isError)
     assertEquals("limit=10", (result.content.single() as TextContent).text)
@@ -75,8 +76,10 @@ class McpToolHandleArgumentsTest {
 
   @Test
   fun `handler returns error result when required arguments are omitted`() = runTest {
-    val result = EchoTool().handler(CallToolRequest(CallToolRequestParams(name = "echo")))
+    val result = EchoTool().call(CallToolRequest(CallToolRequestParams(name = "echo")))
 
     assertEquals(true, result.isError)
   }
 }
+
+private suspend fun McpTool<*>.call(request: CallToolRequest) = handler(request) as CallToolResult

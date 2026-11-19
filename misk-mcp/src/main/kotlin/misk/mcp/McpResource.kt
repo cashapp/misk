@@ -3,7 +3,7 @@ package misk.mcp
 import misk.annotation.ExperimentalMiskApi
 import misk.mcp.protocol.Icon
 import misk.mcp.protocol.ReadResourceRequest
-import misk.mcp.protocol.ReadResourceResult
+import misk.mcp.protocol.ResourceResponse
 
 /**
  * Abstraction for a resource in the Model Context Protocol (MCP) specification.
@@ -137,9 +137,10 @@ interface McpResource {
    * resource cannot be accessed or generated.
    *
    * @param request The incoming resource read request containing URI and metadata
-   * @return The resource content with appropriate MIME type and encoding
+   * @return The resource content with appropriate MIME type and encoding, or [misk.mcp.inputRequired]'s result to ask
+   *   the client for more input
    * @throws misk.mcp.protocol.McpException to end the request with that JSON-RPC error. Any other exception ends it
    *   with `-32603`.
    */
-  suspend fun handler(request: ReadResourceRequest): ReadResourceResult
+  suspend fun handler(request: ReadResourceRequest): ResourceResponse
 }

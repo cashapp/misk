@@ -55,7 +55,7 @@ class McpToolResultTest {
   fun `input and output types resolve against McpTool and StructuredMcpTool themselves`() = runTest {
     val request = CallToolRequest(CallToolRequestParams("echo", arguments = buildJsonObject { put("text", "hi") }))
 
-    val result = ShadowedEchoTool().handler(request)
+    val result = ShadowedEchoTool().call(request)
 
     assertEquals(buildJsonObject { put("echoed", "hi") }, result.structuredContent)
     assertEquals(listOf("echoed"), ShadowedEchoTool().outputSchema.required)
@@ -81,15 +81,15 @@ class McpToolResultTest {
   fun `a structured tool must return structured output unless isError is set`() = runTest {
     val request = CallToolRequest(CallToolRequestParams("unstructured"))
 
-    assertFailsWith<IllegalStateException> { UnstructuredTool(isError = false).handler(request) }
-    assertTrue(UnstructuredTool(isError = true).handler(request).isError == true)
+    assertFailsWith<IllegalStateException> { UnstructuredTool(isError = false).call(request) }
+    assertTrue(UnstructuredTool(isError = true).call(request).isError == true)
   }
 
   @Test
   fun `a structured tool's output must encode to a JSON object`() = runTest {
     val error =
       assertFailsWith<IllegalStateException> {
-        PrimitiveOutputTool().handler(CallToolRequest(CallToolRequestParams("primitive")))
+        PrimitiveOutputTool().call(CallToolRequest(CallToolRequestParams("primitive")))
       }
 
     assertEquals(
@@ -98,3 +98,5 @@ class McpToolResultTest {
     )
   }
 }
+
+private suspend fun McpTool<*>.call(request: CallToolRequest) = handler(request) as CallToolResult
