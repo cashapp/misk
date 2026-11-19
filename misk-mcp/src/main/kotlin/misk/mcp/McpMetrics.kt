@@ -28,6 +28,7 @@ import misk.metrics.v2.Metrics
  * - [ToolCallOutcome.Success]: Tool executed successfully and returned a result
  * - [ToolCallOutcome.Error]: Tool executed but returned an error result (isError=true)
  * - [ToolCallOutcome.Exception]: Tool execution threw an unhandled exception
+ * - [ToolCallOutcome.Cancelled]: The request was cancelled, as when the client went away, while the tool ran
  *
  * ## Usage
  *
@@ -107,6 +108,8 @@ internal class McpMetrics @Inject internal constructor(metrics: Metrics) {
    * These outcomes help categorize tool executions for monitoring and alerting:
    * - Use [Success] and [Error] rates to monitor business logic health
    * - Use [Exception] rate to monitor system-level issues and bugs
+   * - [Cancelled] counts calls that ended because the request was cancelled, as when the client went away. It isn't a
+   *   tool failure, so leave it out of error alerts.
    */
   enum class ToolCallOutcome {
     /** Tool executed successfully and returned a valid result */
@@ -115,7 +118,10 @@ internal class McpMetrics @Inject internal constructor(metrics: Metrics) {
     /** Tool executed but returned an error result (CallToolResult.isError = true) */
     Error,
 
-    /** Tool execution threw an unhandled exception */
+    /** Tool execution threw an unhandled exception, including a timeout of its own */
     Exception,
+
+    /** The request was cancelled while the tool ran */
+    Cancelled,
   }
 }

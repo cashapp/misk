@@ -4,20 +4,6 @@ package misk.mcp
 
 import com.google.inject.Module
 import com.google.inject.util.Modules
-import io.modelcontextprotocol.kotlin.sdk.client.Client
-import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
-import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
-import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequest
-import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequestParams
-import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
-import io.modelcontextprotocol.kotlin.sdk.types.ListPromptsRequest
-import io.modelcontextprotocol.kotlin.sdk.types.ListResourceTemplatesRequest
-import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesRequest
-import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
-import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
-import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
-import io.modelcontextprotocol.kotlin.sdk.types.TextContent
-import io.modelcontextprotocol.kotlin.sdk.types.TextResourceContents
 import io.prometheus.client.CollectorRegistry
 import jakarta.inject.Inject
 import kotlin.test.Test
@@ -28,7 +14,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.channels.SendChannel
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonObject
 import misk.MiskTestingServiceModule
 import misk.annotation.ExperimentalMiskApi
@@ -38,7 +24,22 @@ import misk.mcp.action.McpStreamManager
 import misk.mcp.action.handleMessage
 import misk.mcp.config.McpConfig
 import misk.mcp.config.McpServerConfig
-import misk.mcp.testing.asMcpStreamableHttpClient
+import misk.mcp.protocol.CallToolRequest
+import misk.mcp.protocol.CallToolRequestParams
+import misk.mcp.protocol.GetPromptRequest
+import misk.mcp.protocol.GetPromptRequestParams
+import misk.mcp.protocol.JSONRPCMessage
+import misk.mcp.protocol.LATEST_LEGACY_PROTOCOL_VERSION
+import misk.mcp.protocol.LATEST_PROTOCOL_VERSION
+import misk.mcp.protocol.ListPromptsRequest
+import misk.mcp.protocol.ListResourceTemplatesRequest
+import misk.mcp.protocol.ListResourcesRequest
+import misk.mcp.protocol.ListToolsRequest
+import misk.mcp.protocol.ReadResourceRequest
+import misk.mcp.protocol.ReadResourceRequestParams
+import misk.mcp.protocol.TextContent
+import misk.mcp.protocol.TextResourceContents
+import misk.mcp.testing.McpTestClient
 import misk.mcp.testing.prompts.KotlinDeveloperPrompt
 import misk.mcp.testing.resources.UserProfileResource
 import misk.mcp.testing.resources.WebSearchResource
@@ -72,45 +73,35 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 
-internal abstract class McpServerActionTest {
+@OptIn(ExperimentalMiskApi::class)
+@Suppress("unused")
+internal class McpServerActionTestPostAction @Inject constructor(private val mcpStreamManager: McpStreamManager) :
+  WebAction {
+  @McpPost
+  suspend fun mcpPost(@RequestBody message: JSONRPCMessage, sendChannel: SendChannel<ServerSentEvent>) {
+    mcpStreamManager.withSseChannel(sendChannel) { handleMessage(message) }
+  }
+}
+
+internal abstract class McpServerActionTest(private val protocolVersion: String) {
 
   @MiskTest(startService = true)
-  class McpStreamableHttpServerActionTest : McpServerActionTest() {
-    @OptIn(ExperimentalMiskApi::class)
-    @Suppress("unused")
-    class McpServerActionTestPostAction @Inject constructor(private val mcpStreamManager: McpStreamManager) :
-      WebAction {
-      @McpPost
-      suspend fun mcpPost(@RequestBody message: JSONRPCMessage, sendChannel: SendChannel<ServerSentEvent>) {
-        mcpStreamManager.withSseChannel(sendChannel) { handleMessage(message) }
-      }
-    }
-
+  class ModernMcpServerActionTest : McpServerActionTest(LATEST_PROTOCOL_VERSION) {
     @Suppress("unused")
     @MiskTestModule
     val module: Module = Modules.combine(mcpServerTestModule, WebActionModule.create<McpServerActionTestPostAction>())
+  }
 
-    @BeforeEach
-    fun setUp() = runBlocking {
-      mcpClient = OkHttpClient().asMcpStreamableHttpClient(jettyService.httpServerUrl, "/mcp")
-    }
+  @MiskTest(startService = true)
+  class LegacyMcpServerActionTest : McpServerActionTest(LATEST_LEGACY_PROTOCOL_VERSION) {
+    @Suppress("unused")
+    @MiskTestModule
+    val module: Module = Modules.combine(mcpServerTestModule, WebActionModule.create<McpServerActionTestPostAction>())
+  }
 
-    @Test
-    fun `test raw initialize response omits icons key when unconfigured`() {
-      val initializeBody =
-        """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}"""
-      val request =
-        Request.Builder()
-          .url(jettyService.httpServerUrl.resolve("/mcp")!!)
-          .header("Accept", "application/json, text/event-stream")
-          .post(initializeBody.toRequestBody("application/json".toMediaType()))
-          .build()
-      val sse = OkHttpClient().newCall(request).execute().use { it.body.string() }
-      val data = sse.lineSequence().single { it.startsWith("data:") }.removePrefix("data:").trim()
-      val serverInfo =
-        McpJson.parseToJsonElement(data).jsonObject.getValue("result").jsonObject.getValue("serverInfo").jsonObject
-      assertFalse("icons" in serverInfo.keys)
-    }
+  @BeforeEach
+  fun setUp() {
+    mcpClient = McpTestClient(OkHttpClient(), jettyService.httpServerUrl.resolve("/mcp")!!, protocolVersion)
   }
 
   @Inject lateinit var jettyService: JettyService
@@ -137,18 +128,35 @@ internal abstract class McpServerActionTest {
       }
     }
 
-  lateinit var mcpClient: Client
+  lateinit var mcpClient: McpTestClient
 
   @Test
-  fun `test serverVersion omits icons when unconfigured`() = runBlocking {
-    val serverVersion = assertNotNull(mcpClient.serverVersion)
-    assertEquals(expected = SERVER_NAME, actual = serverVersion.name)
-    assertEquals(expected = "1.0.0", actual = serverVersion.version)
-    assertNull(serverVersion.icons)
+  fun `test serverInfo omits icons when unconfigured`() = runTest {
+    val serverInfo = mcpClient.serverInfo()
+    assertEquals(expected = SERVER_NAME, actual = serverInfo.name)
+    assertEquals(expected = "1.0.0", actual = serverInfo.version)
+    assertNull(serverInfo.icons)
   }
 
   @Test
-  fun `test ListTools`() = runBlocking {
+  fun `test raw initialize response omits icons key when unconfigured`() {
+    val initializeBody =
+      """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}"""
+    val request =
+      Request.Builder()
+        .url(jettyService.httpServerUrl.resolve("/mcp")!!)
+        .header("Accept", "application/json, text/event-stream")
+        .post(initializeBody.toRequestBody("application/json".toMediaType()))
+        .build()
+    val sse = OkHttpClient().newCall(request).execute().use { it.body.string() }
+    val data = sse.lineSequence().single { it.startsWith("data:") }.removePrefix("data:").trim()
+    val serverInfo =
+      McpJson.parseToJsonElement(data).jsonObject.getValue("result").jsonObject.getValue("serverInfo").jsonObject
+    assertFalse("icons" in serverInfo.keys)
+  }
+
+  @Test
+  fun `test ListTools`() = runTest {
     val request = ListToolsRequest()
     val response = mcpClient.listTools(request)
     assertEquals(expected = 5, actual = response.tools.size, message = "Expecting five tools to be registered")
@@ -232,7 +240,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test add two integers`() = runBlocking {
+  fun `test add two integers`() = runTest {
     val response = mcpClient.callCalculatorTool(5, 3, Operation.ADD)
     assertNotNull(response)
     val structuredResult = assertNotNull(response.structuredContent).decode<CalculatorToolOutput>()
@@ -245,7 +253,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test hello world tool`() = runBlocking {
+  fun `test hello world tool`() = runTest {
     val response = mcpClient.callHelloWorld()
     assertNotNull(response)
     val structuredResult = assertNotNull(response.structuredContent).decode<HelloWorldToolOutput>()
@@ -258,7 +266,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test hello world tool without arguments`() = runBlocking {
+  fun `test hello world tool without arguments`() = runTest {
     val response = mcpClient.callTool(CallToolRequest(CallToolRequestParams(name = "HelloWorldTool")))
     assertNotNull(response)
     val structuredResult = assertNotNull(response.structuredContent).decode<HelloWorldToolOutput>()
@@ -271,7 +279,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test ListPrompts`() = runBlocking {
+  fun `test ListPrompts`() = runTest {
     val request = ListPromptsRequest()
     val response = mcpClient.listPrompts(request)
 
@@ -305,7 +313,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test GetPrompt with arguments`() = runBlocking {
+  fun `test GetPrompt with arguments`() = runTest {
     val request =
       GetPromptRequest(
         GetPromptRequestParams(name = "Kotlin Developer", arguments = mapOf("Project Name" to "TestProject"))
@@ -331,7 +339,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test ListResources`() = runBlocking {
+  fun `test ListResources`() = runTest {
     val request = ListResourcesRequest()
     val response = mcpClient.listResources(request)
 
@@ -357,7 +365,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test ReadResource`() = runBlocking {
+  fun `test ReadResource`() = runTest {
     val request = ReadResourceRequest(ReadResourceRequestParams(uri = "https://search.com/"))
     val response = mcpClient.readResource(request)
 
@@ -388,7 +396,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test ListResourceTemplates`() = runBlocking {
+  fun `test ListResourceTemplates`() = runTest {
     val request = ListResourceTemplatesRequest()
     val response = mcpClient.listResourceTemplates(request)
 
@@ -418,7 +426,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test ReadResourceTemplate`() = runBlocking {
+  fun `test ReadResourceTemplate`() = runTest {
     val request = ReadResourceRequest(ReadResourceRequestParams(uri = "users://alice/profile"))
     val response = mcpClient.readResource(request)
 
@@ -449,7 +457,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test success metrics`(): Unit = runBlocking {
+  fun `test success metrics`(): Unit = runTest {
     mcpClient.callCalculatorTool(4, 2, Operation.DIVIDE)
 
     assertEquals(
@@ -466,7 +474,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test error metrics`(): Unit = runBlocking {
+  fun `test error metrics`(): Unit = runTest {
 
     // Divide by zero
     mcpClient.callCalculatorTool(4, 0, Operation.DIVIDE)
@@ -485,7 +493,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test exception metrics`(): Unit = runBlocking {
+  fun `test exception metrics`(): Unit = runTest {
     val result = mcpClient.callThrowingTool()
     assertEquals(true, result.isError)
 
@@ -503,7 +511,7 @@ internal abstract class McpServerActionTest {
   }
 
   @Test
-  fun `test hierarchical tool`(): Unit = runBlocking {
+  fun `test hierarchical tool`(): Unit = runTest {
     val response = mcpClient.callHierarchicalTool()
     assertNotNull(response)
 

@@ -2,14 +2,6 @@
 
 package misk.mcp
 
-import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
-import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
-import io.modelcontextprotocol.kotlin.sdk.types.ContentBlock
-import io.modelcontextprotocol.kotlin.sdk.types.EmptyJsonObject
-import io.modelcontextprotocol.kotlin.sdk.types.RequestMeta
-import io.modelcontextprotocol.kotlin.sdk.types.TextContent
-import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
-import kotlin.reflect.KClass
 import kotlin.reflect.KType
 import kotlin.reflect.full.allSupertypes
 import kotlinx.serialization.InternalSerializationApi
@@ -20,6 +12,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import misk.annotation.ExperimentalMiskApi
 import misk.mcp.internal.generateJsonSchema
+import misk.mcp.protocol.CallToolRequest
+import misk.mcp.protocol.CallToolResult
+import misk.mcp.protocol.ContentBlock
+import misk.mcp.protocol.EmptyJsonObject
+import misk.mcp.protocol.RequestMeta
+import misk.mcp.protocol.TextContent
+import misk.mcp.protocol.ToolSchema
 
 /**
  * Base class for tools in the Model Context Protocol (MCP) specification with type-safe input handling.
@@ -277,37 +276,45 @@ abstract class McpTool<I : Any> {
     _meta: T? = null,
   ): ToolResult = ToolResult(results, isError, _meta.encode())
 
-  protected open fun ToolResult.toCallToolResult() =
+  /** Converts [result] as the server does, for [misk.mcp.testing.callForTest]. */
+  internal fun encodeResult(result: ToolResult): CallToolResult = result.toCallToolResult()
+
+  @OptIn(ExperimentalMiskApi::class)
+  protected fun ToolResult.toCallToolResult(): CallToolResult =
     when (this) {
-      is PromptToolResult -> CallToolResult(content = result, isError = isError, meta = _meta)
-      else -> {
-        throw IllegalArgumentException("${this::class.simpleName} is not supported by this tool: $name")
+      is PromptToolResult -> {
+        // The spec requires structured results from a tool with an output schema, except for errors
+        check(isError || outputSchema == null) {
+          "Tool '$name' has an output schema, so it must return structured output unless isError is set"
+        }
+        CallToolResult(content = result, isError = isError, meta = _meta)
       }
+      is StructuredMcpTool.StructuredToolResult<*> ->
+        CallToolResult(
+          // For backwards compatibility
+          // See: [https://modelcontextprotocol.io/specification/2025-06-18/server/tools#structured-content]
+          content = listOf(TextContent(structuredContent.toString())),
+          structuredContent = structuredContent,
+          isError = isError,
+          meta = _meta,
+        )
     }
 
   /**
    * Handles a tool invocation with the typed [input].
    *
-   * Subclasses must override this method to implement tool behavior. Tools that need access to the
-   * request's [RequestMeta] (e.g. progress tokens, related task metadata) should extend the
-   * [MetaAwareMcpTool] (or [MetaAwareStructuredMcpTool] for structured outputs) abstract bridge
-   * class instead — the bridge implements [MetaAwareTool] and the framework dispatches through
-   * the meta-aware overload when present.
+   * Subclasses must override this method to implement tool behavior. Tools that need access to the request's
+   * [RequestMeta] (e.g. progress tokens, related task metadata) should extend the [MetaAwareMcpTool] (or
+   * [MetaAwareStructuredMcpTool] for structured outputs) abstract bridge class instead — the bridge implements
+   * [MetaAwareTool] and the framework dispatches through the meta-aware overload when present.
+   *
+   * Return a result with `isError = true` for a failure the model should see. Throw [misk.mcp.protocol.McpException] to
+   * end the request with a JSON-RPC error instead. Any other exception becomes an `isError` result.
    */
   abstract suspend fun handle(input: I): ToolResult
 
   private val inputType: KType by lazy {
-    @Suppress("UNCHECKED_CAST")
-    this::class
-      .allSupertypes
-      .first { type ->
-        (type.classifier as? KClass<*>)?.simpleName?.let { simpleName ->
-          simpleName == McpTool::class.simpleName || simpleName == StructuredMcpTool::class.simpleName
-        } ?: false
-      }
-      .arguments
-      .first()
-      .type!!
+    this::class.allSupertypes.first { it.classifier == McpTool::class }.arguments.single().type!!
   }
 }
 
@@ -471,7 +478,8 @@ abstract class McpTool<I : Any> {
  * - The output schema is automatically exposed to clients for validation
  * - AI models can parse and understand the structured data format
  *
- * The tool can still return [PromptToolResult] for error cases or when structured output is not appropriate:
+ * The spec requires structured output from a tool with an output schema, so return a [PromptToolResult] only for
+ * errors, with `isError` set. A call that returns one without `isError` fails:
  * ```kotlin
  * override suspend fun handle(input: I): ToolResult {
  *   return if (someErrorCondition) {
@@ -505,57 +513,41 @@ abstract class StructuredMcpTool<I : Any, O : Any> : McpTool<I>() {
     )
   }
 
+  /** [structuredContent] is [result] encoded with the tool's output type, which only the tool knows. */
   @OptIn(ExperimentalMiskApi::class)
   @ConsistentCopyVisibility
   data class StructuredToolResult<O : Any>
-  internal constructor(val result: O, override val isError: Boolean, override val _meta: JsonObject) : ToolResult
+  internal constructor(
+    val result: O,
+    override val isError: Boolean,
+    override val _meta: JsonObject,
+    internal val structuredContent: JsonObject,
+  ) : ToolResult
 
   protected fun ToolResult(result: O, isError: Boolean = false, _meta: JsonObject = EmptyJsonObject): ToolResult =
-    StructuredToolResult(result = result, isError = isError, _meta = _meta)
+    StructuredToolResult(result = result, isError = isError, _meta = _meta, structuredContent = encodeOutput(result))
 
   protected inline fun <reified T : Any> ToolResult(result: O, isError: Boolean = false, _meta: T? = null): ToolResult =
     ToolResult(result, isError, _meta.encode())
 
-  @OptIn(InternalSerializationApi::class)
-  override fun ToolResult.toCallToolResult(): CallToolResult {
-    return when (this) {
-      is PromptToolResult -> CallToolResult(content = result, isError = isError, meta = _meta)
-
-      is StructuredToolResult<*> -> {
-        @Suppress("UNCHECKED_CAST") val typeResult = result as O
-        val serializedOutput: JsonObject = typeResult.encode(outputType.serializer().cast())
-        CallToolResult(
-          // For backwards compatibility
-          // See: [https://modelcontextprotocol.io/specification/2025-06-18/server/tools#structured-content]
-          content = listOf(TextContent(serializedOutput.toString())),
-          structuredContent = serializedOutput,
-          isError = isError,
-          meta = _meta,
-        )
-      }
-    }
+  private val outputType: KType by lazy {
+    this::class.allSupertypes.first { it.classifier == StructuredMcpTool::class }.arguments[1].type!!
   }
 
-  private val outputType: KType by lazy {
-    @Suppress("UNCHECKED_CAST")
-    this::class
-      .allSupertypes
-      .first { type ->
-        (type.classifier as? KClass<*>)?.simpleName?.let { simpleName ->
-          simpleName == StructuredMcpTool::class.simpleName
-        } ?: false
-      }
-      .arguments
-      .last()
-      .type!!
+  @OptIn(InternalSerializationApi::class)
+  private fun encodeOutput(result: O): JsonObject {
+    val encoded = McpJson.encodeToJsonElement(outputType.serializer().cast(), result)
+    return checkNotNull(encoded as? JsonObject) {
+      "Tool '$name' must return output that encodes to a JSON object, but its $outputType output encoded to $encoded"
+    }
   }
 }
 
 /**
  * Convenience base class for MCP tools that require no input parameters.
  *
- * This abstract class extends [McpTool] with no input type, providing a simplified API for tools that
- * don't accept any input arguments. Subclasses implement a simpler `handle()` method with no parameters.
+ * This abstract class extends [McpTool] with no input type, providing a simplified API for tools that don't accept any
+ * input arguments. Subclasses implement a simpler `handle()` method with no parameters.
  *
  * ## When to Use McpToolEmptyInput
  *
@@ -604,20 +596,19 @@ abstract class StructuredMcpTool<I : Any, O : Any> : McpTool<I>() {
  * @see McpTool for the base tool implementation
  * @see StructuredMcpToolEmptyInput for inputless tools with structured output
  */
-@OptIn(ExperimentalMiskApi::class)
+@ExperimentalMiskApi
 abstract class McpToolEmptyInput : McpTool<EmptyInput>() {
   final override suspend fun handle(input: EmptyInput): ToolResult = handle()
 
   abstract suspend fun handle(): ToolResult
 }
 
-
 /**
  * Convenience base class for structured MCP tools that require no input parameters.
  *
- * This abstract class extends [StructuredMcpTool] with no input type, providing a simplified API for
- * tools that return structured output but don't accept any input arguments. Subclasses implement a simpler `handle()`
- * method with no parameters.
+ * This abstract class extends [StructuredMcpTool] with no input type, providing a simplified API for tools that return
+ * structured output but don't accept any input arguments. Subclasses implement a simpler `handle()` method with no
+ * parameters.
  *
  * ## When to Use StructuredMcpToolEmptyInput
  *
@@ -684,15 +675,14 @@ abstract class McpToolEmptyInput : McpTool<EmptyInput>() {
  * @see StructuredMcpTool for the base structured tool implementation
  * @see McpToolEmptyInput for inputless tools with prompt content output
  */
-@OptIn(ExperimentalMiskApi::class)
+@ExperimentalMiskApi
 abstract class StructuredMcpToolEmptyInput<O : Any> : StructuredMcpTool<EmptyInput, O>() {
   final override suspend fun handle(input: EmptyInput): ToolResult = handle()
 
   abstract suspend fun handle(): ToolResult
 }
 
-@Serializable
-data object EmptyInput
+@Serializable data object EmptyInput
 
 /**
  * Extracts the typed result from a [McpTool.ToolResult].
@@ -705,7 +695,7 @@ data object EmptyInput
  *
  * ```kotlin
  * @Test
- * fun `test calculator tool returns correct result`() = runBlocking {
+ * fun `test calculator tool returns correct result`() = runTest {
  *   val tool = CalculatorTool()
  *   val toolResult = tool.handle(CalculatorToolInput("ADD", 5, 3))
  *
@@ -728,7 +718,7 @@ data object EmptyInput
  * @see StructuredMcpTool for creating tools with structured output
  * @see StructuredMcpTool.StructuredToolResult for the result type this function operates on
  */
-@OptIn(ExperimentalMiskApi::class)
+@ExperimentalMiskApi
 inline fun <reified T : Any> McpTool.ToolResult.result(): T =
   when (this) {
     is StructuredMcpTool.StructuredToolResult<*> -> {

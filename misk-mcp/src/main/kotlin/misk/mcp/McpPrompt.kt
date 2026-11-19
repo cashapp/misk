@@ -1,9 +1,9 @@
 package misk.mcp
 
-import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequest
-import io.modelcontextprotocol.kotlin.sdk.types.GetPromptResult
-import io.modelcontextprotocol.kotlin.sdk.types.PromptArgument
 import misk.annotation.ExperimentalMiskApi
+import misk.mcp.protocol.GetPromptRequest
+import misk.mcp.protocol.GetPromptResult
+import misk.mcp.protocol.PromptArgument
 
 /**
  * Abstraction for a prompt in the Model Context Protocol (MCP) specification.
@@ -131,7 +131,8 @@ interface McpPrompt {
    *
    * @param request The incoming prompt request containing arguments and metadata
    * @return The generated prompt result with messages and content
-   * @throws Exception if the prompt generation fails catastrophically
+   * @throws misk.mcp.protocol.McpException to end the request with that JSON-RPC error. Any other exception ends it
+   *   with `-32603`.
    */
   suspend fun handler(request: GetPromptRequest): GetPromptResult
 }
