@@ -49,6 +49,8 @@ class McpConfig @JvmOverloads constructor(servers: Map<String, McpServerConfig> 
  *   always allowed. When empty, the server accepts every origin.
  * @param keep_alive_interval_ms How often to send an SSE comment while a handler runs. It keeps idle proxies from
  *   closing the stream, and it is how the server notices that the client went away and cancels the handler.
+ * @param title Human-readable server name for clients to display.
+ * @param website_url The server's website, for clients to display.
  */
 data class McpServerConfig
 @JvmOverloads
@@ -61,15 +63,17 @@ constructor(
   val icons: List<McpIconConfig> = emptyList(),
   val allowed_origins: List<String> = emptyList(),
   val keep_alive_interval_ms: Long = 15_000,
+  val title: String? = null,
+  val website_url: String? = null,
 ) : Config
 
 /**
- * Configuration for an icon representing an MCP server.
+ * An icon for clients to display.
  *
- * @param src URI pointing to the icon resource (HTTP/HTTPS URL or `data:` URI).
- * @param mime_type Optional MIME type override (for example `"image/png"` or `"image/svg+xml"`).
- * @param sizes Optional size strings (`"48x48"`, `"any"` for scalable formats).
- * @param theme Optional color theme hint (`"light"` or `"dark"`).
+ * @param src An `https:` or `data:` URI of the image.
+ * @param mime_type The image's MIME type, such as `image/png`, when [src] doesn't make it clear.
+ * @param sizes Sizes the image suits, such as `48x48` or `any` for SVG.
+ * @param theme `light` or `dark`, for an icon meant for one background only.
  */
 data class McpIconConfig
 @JvmOverloads

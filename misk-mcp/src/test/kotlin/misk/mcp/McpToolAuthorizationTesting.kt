@@ -37,6 +37,7 @@ internal fun testServer(
     resources = emptySet(),
     resourceTemplates = emptySet(),
     prompts = emptySet(),
+    completionProviders = emptySet(),
     mcpMetrics = McpMetrics(Metrics.factory(registry)),
     caller = caller,
     toolAuthorizers = McpToolAuthorizers.create(tools.toList(), factories),
