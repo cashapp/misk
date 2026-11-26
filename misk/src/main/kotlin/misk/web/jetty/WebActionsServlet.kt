@@ -307,6 +307,8 @@ private fun extractLinkLayerLocalAddress(request: HttpServletRequest): SocketAdd
   return when (connector) {
     is UnixDomainServerConnector -> SocketAddress.Unix(connector.unixDomainPath.toString())
 
+    is JnrUnixSocketConnector -> SocketAddress.Unix(connector.unixSocket)
+
     is ServerConnector -> SocketAddress.Network(httpChannel.remoteAddress.address.hostAddress, connector.localPort)
 
     else -> throw IllegalStateException("Unknown socket connector.")

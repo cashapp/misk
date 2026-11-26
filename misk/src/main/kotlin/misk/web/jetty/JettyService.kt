@@ -275,6 +275,26 @@ internal constructor(
         udsConnFactories.add(http2)
       }
 
+      if (!isJEP380Supported(socketConfig.path)) {
+        // JEP-380 cannot bind Linux abstract-namespace sockets, and Jetty 12 removed its jnr-based
+        // connector, so these paths use Misk's port of it.
+        logger.info("Using JnrUnixSocketConnector for ${socketConfig.path.replace('\u0000', '@')}")
+        val udsConnector =
+          JnrUnixSocketConnector(
+            server,
+            null, /* executor */
+            null, /* scheduler */
+            null, /* buffer pool */
+            webConfig.selectors ?: -1,
+            socketConfig.path,
+            *udsConnFactories.toTypedArray(),
+          )
+        udsConnector.addBean(connectionMetricsCollector.newConnectionListener("http", 0))
+        udsConnector.name = "uds"
+        server.addConnector(udsConnector)
+        return@forEach
+      }
+
       logger.info("Using UnixDomainServerConnector for ${socketConfig.path}")
       val udsConnector =
         UnixDomainServerConnector(
