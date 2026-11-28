@@ -18,8 +18,13 @@ object MediaTypes {
   const val APPLICATION_GRPC_PROTOBUF = "application/grpc+proto"
   val APPLICATION_GRPC_PROTOBUF_MEDIA_TYPE = APPLICATION_GRPC_PROTOBUF.asMediaType()
 
+  @Deprecated("application/javascript is obsolete (RFC 9239); use TEXT_JAVASCRIPT")
   const val APPLICATION_JAVASCRIPT = "application/javascript"
+  @Deprecated("application/javascript is obsolete (RFC 9239); use TEXT_JAVASCRIPT_MEDIA_TYPE")
   val APPLICATION_JAVASCRIPT_MEDIA_TYPE = APPLICATION_JAVASCRIPT.asMediaType()
+
+  const val TEXT_JAVASCRIPT = "text/javascript"
+  val TEXT_JAVASCRIPT_MEDIA_TYPE = TEXT_JAVASCRIPT.asMediaType()
 
   const val APPLICATION_JSON = "application/json;charset=utf-8"
   val APPLICATION_JSON_MEDIA_TYPE = APPLICATION_JSON.asMediaType()
@@ -27,11 +32,22 @@ object MediaTypes {
   const val APPLICATION_JWT = "application/jwt"
   val APPLICATION_JWT_MEDIA_TYPE = APPLICATION_JWT.asMediaType()
 
+  @Deprecated("not a registered media type; use APPLICATION_OCTET_STREAM")
   const val APPLICATION_OCTETSTREAM = "application/octetstream"
+  @Deprecated("not a registered media type; use APPLICATION_OCTET_STREAM_MEDIA_TYPE")
   val APPLICATION_OCTETSTREAM_MEDIA_TYPE = APPLICATION_OCTETSTREAM.asMediaType()
+
+  const val APPLICATION_OCTET_STREAM = "application/octet-stream"
+  val APPLICATION_OCTET_STREAM_MEDIA_TYPE = APPLICATION_OCTET_STREAM.asMediaType()
+
+  const val APPLICATION_PDF = "application/pdf"
+  val APPLICATION_PDF_MEDIA_TYPE = APPLICATION_PDF.asMediaType()
 
   const val APPLICATION_PROTOBUF = "application/x-protobuf"
   val APPLICATION_PROTOBUF_MEDIA_TYPE = APPLICATION_PROTOBUF.asMediaType()
+
+  const val APPLICATION_WASM = "application/wasm"
+  val APPLICATION_WASM_MEDIA_TYPE = APPLICATION_WASM.asMediaType()
 
   const val APPLICATION_XML = "application/xml"
   val APPLICATION_XML_MEDIA_TYPE = APPLICATION_XML.asMediaType()
@@ -54,6 +70,9 @@ object MediaTypes {
   const val IMAGE_PNG = "image/png"
   val IMAGE_PNG_MEDIA_TYPE = IMAGE_PNG.asMediaType()
 
+  const val IMAGE_WEBP = "image/webp"
+  val IMAGE_WEBP_MEDIA_TYPE = IMAGE_WEBP.asMediaType()
+
   const val IMAGE_SVG = "image/svg+xml"
   val IMAGE_SVG_MEDIA_TYPE = IMAGE_SVG.asMediaType()
 
@@ -66,6 +85,15 @@ object MediaTypes {
   const val TEXT_HTML = "text/html"
   val TEXT_HTML_MEDIA_TYPE = TEXT_HTML.asMediaType()
 
+  const val FONT_TTF = "font/ttf"
+  val FONT_TTF_MEDIA_TYPE = FONT_TTF.asMediaType()
+
+  const val FONT_WOFF = "font/woff"
+  val FONT_WOFF_MEDIA_TYPE = FONT_WOFF.asMediaType()
+
+  const val FONT_WOFF2 = "font/woff2"
+  val FONT_WOFF2_MEDIA_TYPE = FONT_WOFF2.asMediaType()
+
   const val TEXT_PLAIN_UTF8 = "text/plain;charset=utf-8"
   val TEXT_PLAIN_UTF8_MEDIA_TYPE = TEXT_PLAIN_UTF8.asMediaType()
 
@@ -76,25 +104,31 @@ object MediaTypes {
   val SERVER_EVENT_STREAM_TYPE = SERVER_EVENT_STREAM.asMediaType()
 
   fun fromFileExtension(ext: String): MediaType {
-    return when (ext) {
+    return when (ext.lowercase()) {
       "css" -> TEXT_CSS_MEDIA_TYPE
-      "form-data" -> FORM_DATA_MEDIA_TYPE
       "gif" -> IMAGE_GIF_MEDIA_TYPE
       "html",
       "htm" -> TEXT_HTML_MEDIA_TYPE
       "ico" -> IMAGE_ICO_MEDIA_TYPE
       "jpeg",
       "jpg" -> IMAGE_JPEG_MEDIA_TYPE
-      "js" -> APPLICATION_JAVASCRIPT_MEDIA_TYPE
+      "js",
+      "mjs" -> TEXT_JAVASCRIPT_MEDIA_TYPE
       "json" -> APPLICATION_JSON_MEDIA_TYPE
       "jwt" -> APPLICATION_JWT_MEDIA_TYPE
+      "pdf" -> APPLICATION_PDF_MEDIA_TYPE
       "png" -> IMAGE_PNG_MEDIA_TYPE
       "svg" -> IMAGE_SVG_MEDIA_TYPE
       "tiff" -> IMAGE_TIFF_MEDIA_TYPE
+      "ttf" -> FONT_TTF_MEDIA_TYPE
       "txt" -> TEXT_PLAIN_UTF8_MEDIA_TYPE
+      "wasm" -> APPLICATION_WASM_MEDIA_TYPE
+      "webp" -> IMAGE_WEBP_MEDIA_TYPE
+      "woff" -> FONT_WOFF_MEDIA_TYPE
+      "woff2" -> FONT_WOFF2_MEDIA_TYPE
       "xml" -> APPLICATION_XML_MEDIA_TYPE
       "zip" -> APPLICATION_ZIP_MEDIA_TYPE
-      else -> APPLICATION_OCTETSTREAM_MEDIA_TYPE
+      else -> APPLICATION_OCTET_STREAM_MEDIA_TYPE
     }
   }
 }
