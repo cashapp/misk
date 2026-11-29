@@ -26,4 +26,18 @@ class MediaTypesTest {
     assertThat(MediaTypes.fromFileExtension("PNG").toString()).isEqualTo("image/png")
     assertThat(MediaTypes.fromFileExtension("JS").toString()).isEqualTo("text/javascript")
   }
+
+  @Test
+  fun `extension matching is locale independent`() {
+    val original = java.util.Locale.getDefault()
+    try {
+      java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"))
+      assertThat(MediaTypes.fromFileExtension("ICO").toString()).isEqualTo("image/x-icon")
+      assertThat(MediaTypes.fromFileExtension("GIF").toString()).isEqualTo("image/gif")
+      assertThat(MediaTypes.fromFileExtension("TIFF").toString()).isEqualTo("image/tiff")
+      assertThat(MediaTypes.fromFileExtension("ZIP").toString()).isEqualTo("application/zip")
+    } finally {
+      java.util.Locale.setDefault(original)
+    }
+  }
 }

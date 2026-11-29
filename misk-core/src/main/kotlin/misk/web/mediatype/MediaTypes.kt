@@ -104,7 +104,7 @@ object MediaTypes {
   val SERVER_EVENT_STREAM_TYPE = SERVER_EVENT_STREAM.asMediaType()
 
   fun fromFileExtension(ext: String): MediaType {
-    return when (ext.lowercase()) {
+    return when (ext.lowercase(java.util.Locale.ROOT)) {
       "css" -> TEXT_CSS_MEDIA_TYPE
       "gif" -> IMAGE_GIF_MEDIA_TYPE
       "html",
