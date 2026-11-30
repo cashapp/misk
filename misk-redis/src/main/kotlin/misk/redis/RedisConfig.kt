@@ -21,3 +21,8 @@ constructor(
 )
 
 data class RedisNodeConfig(val hostname: String?, val port: Int)
+
+internal fun aclUsername(username: String?, password: String): String? =
+  username
+    ?.takeIf { it.isNotBlank() }
+    ?.also { require(password.isNotBlank()) { "redis_auth_username requires a non-blank redis_auth_password" } }

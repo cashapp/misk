@@ -17,6 +17,7 @@ import misk.inject.keyOf
 import misk.redis.lettuce.FunctionCodeLoader
 import misk.redis.lettuce.NonEssentialRedisClient
 import misk.redis.lettuce.RedisClusterConfig
+import misk.redis.lettuce.aclUsername
 import misk.redis.lettuce.connectionProviderTypeLiteral
 import misk.redis.lettuce.metrics.RedisClientMetrics
 import misk.redis.lettuce.redisUri
@@ -69,7 +70,10 @@ internal constructor(
               redisUri {
                 withHost(hostname.takeIf { it.isNotBlank() } ?: "localhost")
                 withPort(port)
-                withCredentials(clusterGroupConfig.redis_auth_username, clusterGroupConfig.redis_auth_password)
+                withCredentials(
+                  aclUsername(clusterGroupConfig.redis_auth_username, clusterGroupConfig.redis_auth_password),
+                  clusterGroupConfig.redis_auth_password,
+                )
                 withSsl(clusterGroupConfig.use_ssl)
               }
             },

@@ -45,6 +45,19 @@ class RedisAuthUsernameTest {
     assertThatThrownBy { redis["hello"] }.hasStackTraceContaining("WRONGPASS")
   }
 
+  @Test
+  fun `authenticates as the default user when the username is blank`() {
+    val redis = redis(redis_auth_username = " ", redis_auth_password = "")
+    redis["hello"] = "world".encodeUtf8()
+    assertThat(redis["hello"]?.utf8()).isEqualTo("world")
+  }
+
+  @Test
+  fun `fails when the username has no password`() {
+    assertThatThrownBy { redis(redis_auth_username = username, redis_auth_password = "")["hello"] }
+      .hasStackTraceContaining("redis_auth_username requires a non-blank redis_auth_password")
+  }
+
   private fun redis(redis_auth_username: String, redis_auth_password: String): Redis {
     val config =
       DockerRedis.replicationGroupConfig.copy(

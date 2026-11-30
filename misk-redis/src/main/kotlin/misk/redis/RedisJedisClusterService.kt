@@ -39,7 +39,7 @@ internal class RedisJedisClusterService(
       DefaultJedisClientConfig.builder()
         .connectionTimeoutMillis(replicationGroup.timeout_ms)
         .socketTimeoutMillis(replicationGroup.timeout_ms)
-        .user(replicationGroup.redis_auth_username)
+        .user(aclUsername(replicationGroup.redis_auth_username, replicationGroup.redis_auth_password))
         .password(replicationGroup.redis_auth_password.ifEmpty { null })
         .clientName(replicationGroup.client_name)
         .ssl(useSsl)
