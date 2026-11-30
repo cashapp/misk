@@ -42,8 +42,7 @@ class ExclusiveTimingInterceptorTest {
   @Test
   fun time() {
     // Fire off a request
-    val response = invoke(200)
-    assertThat(response.code).isEqualTo(200)
+    invoke(200)
 
     // Wait for metrics to be recorded asynchronously
     await().atMost(1, TimeUnit.SECONDS).untilAsserted {
@@ -93,16 +92,15 @@ class ExclusiveTimingInterceptorTest {
     }
   }
 
-  fun invoke(desiredStatusCode: Int, service: String? = null, user: String? = null): okhttp3.Response {
+  fun invoke(desiredStatusCode: Int, service: String? = null, user: String? = null) {
     val url = jettyService.httpServerUrl.newBuilder().encodedPath("/call/$desiredStatusCode").build()
 
     val request = okhttp3.Request.Builder().url(url).get()
     service?.let { request.addHeader(SERVICE_HEADER, it) }
     user?.let { request.addHeader(USER_HEADER, it) }
-    return httpClient.newCall(request.build()).execute().also {
-      // Make sure the request returned the expected code
-      assertThat(it.code).isEqualTo(desiredStatusCode)
-    }
+    // Closing discards the unread body. A leaked response can leave its body on a pooled connection, where the next
+    // call reads it as the start of its status line.
+    httpClient.newCall(request.build()).execute().use { assertThat(it.code).isEqualTo(desiredStatusCode) }
   }
 
   private fun Histogram.Child.Value.count() = buckets.last().toInt()
