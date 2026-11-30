@@ -1,10 +1,11 @@
 package misk.web.mediatype
 
 import java.nio.charset.Charset
+import java.util.Locale
 import okhttp3.MediaType
 
 /**
- * An RFC-2616 media range.
+ * An RFC-9110 media range.
  *
  * This does not yet support structured syntax suffixes (ie. +json, +xml, etc) from RFC-6838.
  */
@@ -42,8 +43,10 @@ constructor(
     }
 
   fun matcher(mediaType: MediaType): Matcher? {
-    val typeMatches = type == mediaType.type || type == WILDCARD || mediaType.type == WILDCARD
-    val subtypeMatches = subtype == mediaType.subtype || subtype == WILDCARD || mediaType.subtype == WILDCARD
+    val typeMatches =
+      type.equals(mediaType.type, ignoreCase = true) || type == WILDCARD || mediaType.type == WILDCARD
+    val subtypeMatches =
+      subtype.equals(mediaType.subtype, ignoreCase = true) || subtype == WILDCARD || mediaType.subtype == WILDCARD
     if (!typeMatches || !subtypeMatches) {
       return null
     }
@@ -82,7 +85,7 @@ constructor(
     val ALL_MEDIA = MediaRange(WILDCARD, WILDCARD, rawText = "*/*")
 
     fun parseRanges(s: String, swallowExceptions: Boolean = false): List<MediaRange> {
-      return s.split(',').mapNotNull {
+      return splitOutsideQuotes(s, ',').mapNotNull {
         try {
           parse(it)
         } catch (th: Throwable) {
@@ -95,12 +98,12 @@ constructor(
     }
 
     fun parse(s: String): MediaRange {
-      val typeParametersAndExtensions = s.split(';')
+      val typeParametersAndExtensions = splitOutsideQuotes(s, ';')
       val typeParts = typeParametersAndExtensions[0].split('/')
       require(typeParts.size == 2) { "$s is not a valid media range" }
 
-      val type = typeParts[0].trim()
-      val subtype = typeParts[1].trim()
+      val type = typeParts[0].trim().lowercase(Locale.ROOT)
+      val subtype = typeParts[1].trim().lowercase(Locale.ROOT)
       require(type.isNotEmpty()) { "$s is not a valid media range" }
       require(subtype.isNotEmpty()) { "$s is not a valid media range" }
       require(type != WILDCARD || subtype == WILDCARD) { "$s is not a valid media range" }
@@ -122,12 +125,13 @@ constructor(
             require(inParameters) { "$s is not a valid media range; quality factor specified multiple times" }
 
             qualityFactor = p.second.toDouble()
+            require(qualityFactor in 0.0..1.0) {
+              "$s is not a valid media range; quality factor must be between 0.0 and 1.0"
+            }
             inParameters = false
           }
           p.first == "charset" -> {
-            require(inParameters) { "$s is not a valid media range; encountered charset parameter in extensions" }
-
-            charset = Charset.forName(p.second.uppercase())
+            charset = Charset.forName(p.second.uppercase(Locale.ROOT))
           }
           inParameters -> parameters[p.first] = p.second
           else -> extensions[p.first] = p.second
@@ -138,13 +142,70 @@ constructor(
     }
 
     private fun parseNameValue(s: String): Pair<String, String> {
-      val parts = s.split('=')
-      require(parts.size == 2) { "$s is not a valid name/value pair" }
-      val name = parts[0].trim()
-      val value = parts[1].trim()
+      val eqIndex = s.indexOf('=')
+      require(eqIndex > 0) { "$s is not a valid name/value pair" }
+      val name = s.substring(0, eqIndex).trim().lowercase(Locale.ROOT)
+      val rawValue = s.substring(eqIndex + 1).trim()
       require(name.isNotEmpty()) { "$s is not a valid name/value pair" }
-      require(value.isNotEmpty()) { "$s is not a valid name/value pair" }
+      require(rawValue.isNotEmpty()) { "$s is not a valid name/value pair" }
+      val value =
+        if (rawValue.startsWith('"')) {
+          unquote(rawValue, s)
+        } else {
+          require('=' !in rawValue && '"' !in rawValue) { "$s is not a valid name/value pair" }
+          rawValue
+        }
       return name to value
+    }
+
+    private fun splitOutsideQuotes(s: String, delimiter: Char): List<String> {
+      val parts = mutableListOf<String>()
+      val current = StringBuilder()
+      var inQuotes = false
+      var escaped = false
+      for (c in s) {
+        when {
+          escaped -> {
+            current.append(c)
+            escaped = false
+          }
+          inQuotes && c == '\\' -> {
+            current.append(c)
+            escaped = true
+          }
+          c == '"' -> {
+            current.append(c)
+            inQuotes = !inQuotes
+          }
+          !inQuotes && c == delimiter -> {
+            parts.add(current.toString())
+            current.setLength(0)
+          }
+          else -> current.append(c)
+        }
+      }
+      parts.add(current.toString())
+      return parts
+    }
+
+    private fun unquote(rawValue: String, original: String): String {
+      val result = StringBuilder(rawValue.length)
+      var i = 1
+      while (i < rawValue.length) {
+        val c = rawValue[i]
+        if (c == '\\') {
+          require(i + 1 < rawValue.length) { "$original is not a valid name/value pair" }
+          result.append(rawValue[i + 1])
+          i += 2
+        } else if (c == '"') {
+          require(i == rawValue.lastIndex) { "$original is not a valid name/value pair" }
+          return result.toString()
+        } else {
+          result.append(c)
+          i++
+        }
+      }
+      throw IllegalArgumentException("$original is not a valid name/value pair")
     }
   }
 }
