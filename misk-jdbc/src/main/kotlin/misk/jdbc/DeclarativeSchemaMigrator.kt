@@ -2,7 +2,6 @@ package misk.jdbc
 
 import java.io.File
 import java.sql.ResultSet
-import java.sql.SQLException
 import java.sql.Statement
 import java.util.regex.Pattern
 import misk.logging.getLogger
@@ -57,20 +56,29 @@ internal class DeclarativeSchemaMigrator(
         check(rows.next())
         rows.getString(1)
       }
-    // Preserve zero IDs and reject lossy conversions while allowing legacy zero-date defaults.
-    statement.connection.prepareStatement("SET SESSION sql_mode = ?").use { setMode ->
-      setMode.setString(1, "NO_AUTO_VALUE_ON_ZERO,STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION")
-      setMode.execute()
+    val connection = statement.connection
+    connection.prepareStatement("SET SESSION sql_mode = ?").use { setMode ->
+      var migrationFailure: Throwable? = null
       try {
+        setMode.setString(1, MYSQL_DDL_SQL_MODE)
+        setMode.execute()
         executeDdl(statement, ddl)
+      } catch (failure: Throwable) {
+        migrationFailure = failure
+        throw failure
       } finally {
         // The datasource also lends this connection to application code.
         try {
           setMode.setString(1, originalMode)
           setMode.execute()
-        } catch (e: SQLException) {
-          statement.connection.abort(Runnable::run)
-          throw e
+        } catch (restoreFailure: Throwable) {
+          try {
+            connection.abort(Runnable::run)
+          } catch (abortFailure: Throwable) {
+            restoreFailure.addSuppressed(abortFailure)
+          }
+          if (migrationFailure == null) throw restoreFailure
+          migrationFailure.addSuppressed(restoreFailure)
         }
       }
     }
@@ -213,6 +221,9 @@ internal class DeclarativeSchemaMigrator(
   }
 
   companion object {
+    // Match Spirit's DBConfig.StrictSQLMode for native DDL, which allows legacy zero-date defaults.
+    // https://github.com/block/spirit/blob/511c639dde2c5cb83d3635fdf4c7d7396ace5b37/pkg/dbconn/conn.go#L318-L319
+    private const val MYSQL_DDL_SQL_MODE = "NO_AUTO_VALUE_ON_ZERO,STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION"
     private val VISIBILITY_ATTRIBUTE_REGEX = Regex("(?i)(?<![`\\w])(?:IN)?VISIBLE(?![`\\w])")
   }
 }

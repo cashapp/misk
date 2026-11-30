@@ -205,6 +205,22 @@ internal class DeclarativeSchemaMigratorTest {
   }
 
   @Test
+  fun rejectsUnavailableEngineInsteadOfSubstituting() {
+    dataSourceService.dataSource.connection.use { connection ->
+      connection.createStatement().use { it.execute("SET SESSION sql_mode = 'STRICT_ALL_TABLES'") }
+    }
+    val originalSession = mysqlSession()
+    val source = config.migrations_resources!!.first()
+    // FEDERATED is disabled by default in the MySQL 8.0 test image.
+    resourceLoader.put("$source/t1.sql", "CREATE TABLE table_1 (id bigint PRIMARY KEY) ENGINE=FEDERATED")
+
+    val failure = assertFailsWith<SQLException> { declarativeSchemaMigrator.applyAll("test") }
+    assertThat(failure.errorCode).isEqualTo(1286) // ER_UNKNOWN_STORAGE_ENGINE
+    assertThat(mysqlSession()).isEqualTo(originalSession)
+    assertThat(tableExists("table_1")).isFalse()
+  }
+
+  @Test
   fun appliesZeroDateDefaultAndRestoresSession() {
     dataSourceService.dataSource.connection.use { connection ->
       connection.createStatement().use {
