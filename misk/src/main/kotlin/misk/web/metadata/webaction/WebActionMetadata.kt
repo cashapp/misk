@@ -64,7 +64,7 @@ data class WebActionMetadata(
     functionAnnotations = functionAnnotations.map { it.toString() },
     description = description,
     requestMediaTypes = acceptedMediaRanges.map { it.toString() },
-    responseMediaType = responseContentType.toString(),
+    responseMediaType = responseContentType?.toString(),
     parameterTypes = parameterTypes.map { it.toString() },
     parameters =
       parameters.map { parameter ->
