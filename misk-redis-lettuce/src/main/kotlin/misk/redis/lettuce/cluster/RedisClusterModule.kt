@@ -22,6 +22,7 @@ import misk.redis.lettuce.metrics.RedisClientMetrics
 import misk.redis.lettuce.redisUri
 import misk.redis.lettuce.standalone.clientResources
 import misk.redis.lettuce.thenComposeUsing
+import misk.redis.lettuce.withCredentials
 import misk.redis2.metrics.RedisClientMetricsCommandLatencyRecorder
 
 /**
@@ -68,7 +69,7 @@ internal constructor(
               redisUri {
                 withHost(hostname.takeIf { it.isNotBlank() } ?: "localhost")
                 withPort(port)
-                withPassword(clusterGroupConfig.redis_auth_password.toCharArray())
+                withCredentials(clusterGroupConfig.redis_auth_username, clusterGroupConfig.redis_auth_password)
                 withSsl(clusterGroupConfig.use_ssl)
               }
             },

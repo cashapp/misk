@@ -20,6 +20,7 @@ import misk.redis.lettuce.connectionProviderTypeLiteral
 import misk.redis.lettuce.metrics.RedisClientMetrics
 import misk.redis.lettuce.redisUri
 import misk.redis.lettuce.thenComposeUsing
+import misk.redis.lettuce.withCredentials
 import misk.redis2.metrics.RedisClientMetricsCommandLatencyRecorder
 
 /**
@@ -68,7 +69,7 @@ internal constructor(
           withHost(hostname.takeIf { it.isNotBlank() } ?: "localhost")
           withPort(port)
         }
-        withPassword(replicationGroupConfig.redis_auth_password.toCharArray())
+        withCredentials(replicationGroupConfig.redis_auth_username, replicationGroupConfig.redis_auth_password)
         withSsl(replicationGroupConfig.use_ssl)
       }
 
@@ -140,6 +141,7 @@ internal constructor(
             nodeConfig = writer_endpoint,
             codec = codec,
             useSsl = use_ssl,
+            username = redis_auth_username,
             password = redis_auth_password.takeIf { it.isNotBlank() },
             annotation = qualifier,
           )
@@ -157,6 +159,7 @@ internal constructor(
             nodeConfig = reader_endpoint ?: writer_endpoint,
             codec = codec,
             useSsl = use_ssl,
+            username = redis_auth_username,
             password = redis_auth_password.takeIf { it.isNotBlank() },
             annotation = qualifier,
           )

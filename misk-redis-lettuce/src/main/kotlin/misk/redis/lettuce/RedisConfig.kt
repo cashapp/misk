@@ -77,6 +77,7 @@ class RedisConfig @JvmOverloads constructor(m: Map<String, RedisReplicationGroup
  * @property use_ssl Whether to use SSL/TLS for Redis connections (default: true)
  * @property timeout_ms Connection and operation timeout in milliseconds (default: 10000ms)
  * @property connection_pool Connection pool settings for this group (default: pooling disabled)
+ * @property redis_auth_username ACL user for Redis connections (default: null, which uses the `default` user)
  */
 data class RedisReplicationGroupConfig
 @JvmOverloads
@@ -89,6 +90,7 @@ constructor(
   val timeout_ms: Int = DEFAULT_TIMEOUT_MS,
   val connection_pool: RedisConnectionPoolConfig = RedisConnectionPoolConfig(),
   val function_code_file_path: String? = null,
+  val redis_auth_username: String? = null,
 )
 
 /**
@@ -129,6 +131,7 @@ class RedisClusterConfig @JvmOverloads constructor(m: Map<String, RedisClusterGr
  * @property use_ssl Whether to use SSL/TLS for Redis connections (default: true)
  * @property timeout_ms Connection and operation timeout in milliseconds (default: 10000ms)
  * @property connection_pool Connection pool settings for this cluster (default: pooling disabled)
+ * @property redis_auth_username ACL user for cluster connections (default: null, which uses the `default` user)
  */
 data class RedisClusterGroupConfig
 @JvmOverloads
@@ -140,6 +143,7 @@ constructor(
   val timeout_ms: Int = DEFAULT_TIMEOUT_MS,
   val connection_pool: RedisConnectionPoolConfig = RedisConnectionPoolConfig(),
   val function_code_file_path: String? = null,
+  val redis_auth_username: String? = null,
 )
 
 /**
