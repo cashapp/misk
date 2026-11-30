@@ -27,6 +27,9 @@ import java.net.URI
  */
 inline fun redisUri(builder: RedisURI.Builder.() -> Unit): RedisURI = RedisURI.builder().apply(builder).build()
 
+internal fun RedisURI.Builder.withCredentials(username: String?, password: String): RedisURI.Builder =
+  if (username == null) withPassword(password.toCharArray()) else withAuthentication(username, password.toCharArray())
+
 /**
  * Creates a Redis URI with host and optional port, supporting additional configuration.
  *
