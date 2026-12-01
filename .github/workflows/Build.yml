@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Hermit
-        run: ./bin/hermit env -r >> $GITHUB_ENV
+        run: bash .github/workflows/activate-hermit.sh
 
       - name: Test
         run: npm install -g @misk/cli && miskweb ci-build -e
@@ -68,7 +68,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Hermit
-        run: ./bin/hermit env -r >> $GITHUB_ENV
+        run: bash .github/workflows/activate-hermit.sh
 
       - name: Test
         run: ${{ matrix.cmd }}
@@ -98,7 +98,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Hermit
-        run: ./bin/hermit env -r >> $GITHUB_ENV
+        run: bash .github/workflows/activate-hermit.sh
 
       - name: Assign a version
         id: assign_version
