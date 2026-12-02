@@ -26,16 +26,15 @@ import com.google.common.util.concurrent.AbstractIdleService
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
 import misk.docker.withMiskDefaults
 import misk.testing.TestFixture
 import mu.KotlinLogging
 
 @Singleton
-class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) :
-  AbstractIdleService(), TestFixture, SpannerClientPrerequisite {
+class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : AbstractIdleService(), TestFixture {
   private val server: SpannerServer
 
   /**
@@ -71,14 +70,7 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) :
   private fun shouldStartServer() = config.emulator.enabled
 
   /** Starts a Docker container running the Google Spanner emulator. */
-  override fun startUp() = ensureReady()
-
-  /**
-   * Starts the emulator if it has not been started yet. This runs before the Spanner client is built, and again from
-   * [startUp], so it is idempotent and a failed start is rethrown rather than retried.
-   */
-  @Synchronized
-  override fun ensureReady() {
+  override fun startUp() {
     val startupFailure = this.startupFailure
     if (startupFailure != null) throw startupFailure
     if (containerIsRunning) return
@@ -114,12 +106,16 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) :
     private const val HEALTH_CHECK_BACKOFF_BASE_MILLIS = 100L
     private const val HEALTH_CHECK_BACKOFF_MAX_MILLIS = 2_000L
 
-    fun pullImage() {
-      if (imagePulled.get()) {
-        return
-      }
+    fun pullImage() = pullImage(image)
+
+    /**
+     * Pulls [image] once per JVM. Tests use different emulator versions, so this tracks each image: a single flag let a
+     * pull of one version skip the pull of another, and starting that one then failed with "No such image".
+     */
+    private fun pullImage(image: String) {
+      if (image in pulledImages) return
       synchronized(this) {
-        if (imagePulled.get()) return
+        if (image in pulledImages) return
 
         val process =
           ProcessBuilder("bash", "-c", "docker pull $image")
@@ -134,17 +130,17 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) :
           )
         }
 
-        imagePulled.set(true)
+        pulledImages.add(image)
       }
     }
 
-    private val imagePulled = AtomicBoolean()
+    private val pulledImages: MutableSet<String> = ConcurrentHashMap.newKeySet()
   }
 
   /** Pulls a Docker container containing the Google Spanner emulator. */
   fun pullImage(imageVersion: String? = null) {
     image = fullImageName(imageVersion)
-    Companion.pullImage()
+    Companion.pullImage(image)
   }
 
   private fun doStart(imageVersion: String? = null) {
@@ -154,6 +150,7 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) :
       } else {
         image
       }
+    Companion.pullImage(image)
     val spannerGrpcPort = ExposedPort.tcp(server.config.emulator.port)
     val spannerHttpPort = ExposedPort.tcp(server.config.emulator.port + 10)
     val ports = Ports()

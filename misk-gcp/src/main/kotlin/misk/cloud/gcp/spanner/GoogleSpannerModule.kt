@@ -6,7 +6,7 @@ import com.google.cloud.NoCredentials
 import com.google.cloud.spanner.Spanner
 import com.google.cloud.spanner.SpannerOptions
 import com.google.common.util.concurrent.AbstractIdleService
-import com.google.inject.Provides
+import com.google.inject.Provider
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import misk.ReadyService
@@ -23,19 +23,13 @@ import org.threeten.bp.Duration
 class GoogleSpannerModule(private val spannerConfig: SpannerConfig) : KAbstractModule() {
   override fun configure() {
     bind<SpannerConfig>().toInstance(spannerConfig)
-    newMultibinder<SpannerClientPrerequisite>()
+    // The client is built when GoogleSpannerService starts, because building it can already connect to Spanner.
+    bind<Spanner>().toProvider(GoogleSpannerService::class.java)
     install(ServiceModule<GoogleSpannerService>().enhancedBy<ReadyService>())
   }
 
-  @Provides
-  @Singleton
-  fun provideCloudSpanner(
-    config: SpannerConfig,
-    prerequisites: Set<@JvmSuppressWildcards SpannerClientPrerequisite>,
-  ): Spanner {
-    // Building the client can already connect to the emulator, so whatever starts it has to finish first.
-    prerequisites.forEach { it.ensureReady() }
-
+  /** Builds a new client from [config]. Prefer injecting [Spanner], which [GoogleSpannerService] manages. */
+  fun provideCloudSpanner(config: SpannerConfig): Spanner {
     val credentials =
       config.credentials
         ?: if (config.emulator.enabled) NoCredentials.getInstance()
@@ -69,23 +63,26 @@ class GoogleSpannerModule(private val spannerConfig: SpannerConfig) : KAbstractM
   }
 }
 
+/** Owns the [Spanner] client: builds it on start up and closes it on shut down. */
 @Singleton
-class GoogleSpannerService @Inject constructor(private val spanner: Spanner) : AbstractIdleService() {
+class GoogleSpannerService @Inject constructor(private val config: SpannerConfig) :
+  AbstractIdleService(), Provider<Spanner> {
   companion object {
     private val log = getLogger<GoogleSpannerService>()
   }
 
+  @Volatile private var spanner: Spanner? = null
+
+  override fun get(): Spanner = spanner ?: error("Spanner client not created: did you forget to start the service?")
+
   override fun startUp() {
-    if (spanner.isClosed) {
-      throw IllegalStateException(
-        "Current Spanner client session has been terminated. " + "Restart the application to get a new one."
-      )
-    }
-    log.info { "Spanner client initialized for project ${spanner.options.projectId}." }
+    val client = GoogleSpannerModule(config).provideCloudSpanner(config)
+    spanner = client
+    log.info { "Spanner client initialized for project ${client.options.projectId}." }
   }
 
   override fun shutDown() {
-    spanner.close()
+    spanner?.close()
     log.info { "Spanner client sessions safely terminated." }
   }
 }

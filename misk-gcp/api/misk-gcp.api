@@ -121,13 +121,12 @@ public final class misk/cloud/gcp/security/keys/GcpKmsConfig : misk/config/Confi
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class misk/cloud/gcp/spanner/GoogleSpannerEmulator : com/google/common/util/concurrent/AbstractIdleService, misk/cloud/gcp/spanner/SpannerClientPrerequisite, misk/testing/TestFixture {
+public final class misk/cloud/gcp/spanner/GoogleSpannerEmulator : com/google/common/util/concurrent/AbstractIdleService, misk/testing/TestFixture {
 	public static final field CONTAINER_NAME Ljava/lang/String;
 	public static final field Companion Lmisk/cloud/gcp/spanner/GoogleSpannerEmulator$Companion;
 	public static final field IMAGE_NAME Ljava/lang/String;
 	public fun <init> (Lmisk/cloud/gcp/spanner/SpannerConfig;)V
 	public final fun clearTables ()V
-	public fun ensureReady ()V
 	public final fun getConfig ()Lmisk/cloud/gcp/spanner/SpannerConfig;
 	public final fun pullImage (Ljava/lang/String;)V
 	public static synthetic fun pullImage$default (Lmisk/cloud/gcp/spanner/GoogleSpannerEmulator;Ljava/lang/String;ILjava/lang/Object;)V
@@ -150,19 +149,17 @@ public final class misk/cloud/gcp/spanner/GoogleSpannerEmulatorModule : misk/inj
 
 public final class misk/cloud/gcp/spanner/GoogleSpannerModule : misk/inject/KAbstractModule {
 	public fun <init> (Lmisk/cloud/gcp/spanner/SpannerConfig;)V
-	public final fun provideCloudSpanner (Lmisk/cloud/gcp/spanner/SpannerConfig;Ljava/util/Set;)Lcom/google/cloud/spanner/Spanner;
+	public final fun provideCloudSpanner (Lmisk/cloud/gcp/spanner/SpannerConfig;)Lcom/google/cloud/spanner/Spanner;
 }
 
-public final class misk/cloud/gcp/spanner/GoogleSpannerService : com/google/common/util/concurrent/AbstractIdleService {
+public final class misk/cloud/gcp/spanner/GoogleSpannerService : com/google/common/util/concurrent/AbstractIdleService, com/google/inject/Provider {
 	public static final field Companion Lmisk/cloud/gcp/spanner/GoogleSpannerService$Companion;
-	public fun <init> (Lcom/google/cloud/spanner/Spanner;)V
+	public fun <init> (Lmisk/cloud/gcp/spanner/SpannerConfig;)V
+	public fun get ()Lcom/google/cloud/spanner/Spanner;
+	public synthetic fun get ()Ljava/lang/Object;
 }
 
 public final class misk/cloud/gcp/spanner/GoogleSpannerService$Companion {
-}
-
-public abstract interface class misk/cloud/gcp/spanner/SpannerClientPrerequisite {
-	public abstract fun ensureReady ()V
 }
 
 public final class misk/cloud/gcp/spanner/SpannerConfig : misk/config/Config {
