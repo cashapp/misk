@@ -13,5 +13,7 @@ class GoogleSpannerEmulatorModule(private val config: SpannerConfig) : KAbstract
     val emulator = GoogleSpannerEmulator(config)
     bind(keyOf<GoogleSpannerEmulator>()).toInstance(emulator)
     multibind<TestFixture>().toInstance(emulator)
+    // The Spanner client probes the emulator as it is built, so the emulator must be up before the client exists.
+    multibind<SpannerClientPrerequisite>().toInstance(emulator)
   }
 }

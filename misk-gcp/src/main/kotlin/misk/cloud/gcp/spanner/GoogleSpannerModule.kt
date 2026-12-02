@@ -23,12 +23,19 @@ import org.threeten.bp.Duration
 class GoogleSpannerModule(private val spannerConfig: SpannerConfig) : KAbstractModule() {
   override fun configure() {
     bind<SpannerConfig>().toInstance(spannerConfig)
+    newMultibinder<SpannerClientPrerequisite>()
     install(ServiceModule<GoogleSpannerService>().enhancedBy<ReadyService>())
   }
 
   @Provides
   @Singleton
-  fun provideCloudSpanner(config: SpannerConfig): Spanner {
+  fun provideCloudSpanner(
+    config: SpannerConfig,
+    prerequisites: Set<@JvmSuppressWildcards SpannerClientPrerequisite>,
+  ): Spanner {
+    // Building the client can already connect to the emulator, so whatever starts it has to finish first.
+    prerequisites.forEach { it.ensureReady() }
+
     val credentials =
       config.credentials
         ?: if (config.emulator.enabled) NoCredentials.getInstance()

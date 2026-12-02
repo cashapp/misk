@@ -34,9 +34,24 @@ import misk.testing.TestFixture
 import mu.KotlinLogging
 
 @Singleton
-class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : AbstractIdleService(), TestFixture {
+class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) :
+  AbstractIdleService(), TestFixture, SpannerClientPrerequisite {
   private val server: SpannerServer
+
+  /**
+   * Built on first use, once the container is running. The SDK probes the emulator while it constructs a client, so
+   * building one in the constructor, before the container starts, fails every time.
+   */
+  private val lazyClient = lazy {
+    SpannerOptions.newBuilder()
+      .setCredentials(NoCredentials.getInstance())
+      .setEmulatorHost("${config.emulator.hostname}:${config.emulator.port}")
+      .setProjectId(config.project_id)
+      .build()
+      .service
+  }
   private val client: Spanner
+    get() = lazyClient.value
 
   private var containerId: String? = null
   private var containerIsRunning = false
@@ -45,13 +60,6 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : Abs
 
   init {
     server = SpannerServer(config = config)
-    client =
-      SpannerOptions.newBuilder()
-        .setCredentials(NoCredentials.getInstance())
-        .setEmulatorHost("${config.emulator.hostname}:${config.emulator.port}")
-        .setProjectId(config.project_id)
-        .build()
-        .service
 
     if (shouldStartServer()) {
       // We need to do this outside of the service start up because this takes a really long time
@@ -63,7 +71,14 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : Abs
   private fun shouldStartServer() = config.emulator.enabled
 
   /** Starts a Docker container running the Google Spanner emulator. */
-  override fun startUp() {
+  override fun startUp() = ensureReady()
+
+  /**
+   * Starts the emulator if it has not been started yet. This runs before the Spanner client is built, and again from
+   * [startUp], so it is idempotent and a failed start is rethrown rather than retried.
+   */
+  @Synchronized
+  override fun ensureReady() {
     val startupFailure = this.startupFailure
     if (startupFailure != null) throw startupFailure
     if (containerIsRunning) return
@@ -157,8 +172,9 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : Abs
         docker.removeContainerCmd(runningContainer.id).withForce(true).exec()
       } else if (runningContainer.image != image) {
         logger.info("Docker image does not match expected image. Force removing and restarting Docker container")
-        docker.killContainerCmd(runningContainer.id)
-        docker.removeContainerCmd(runningContainer.id)
+        // Neither command ran before, because a Docker command only executes on exec(). The old container then kept the
+        // name, and creating the new one failed with a name conflict.
+        docker.removeContainerCmd(runningContainer.id).withForce(true).exec()
       } else {
         logger.info("Using existing Spanner container named $containerName")
         stopContainerOnExit = false
@@ -254,7 +270,8 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : Abs
 
   /** Stops a Docker container running the Google Spanner emulator. */
   override fun shutDown() {
-    client.close()
+    // Do not build a client just to close it, which would also need an emulator that is no longer there.
+    if (lazyClient.isInitialized()) client.close()
     logger.info(
       "Leaving Spanner docker container running in the background. " +
         "If you need to kill it because you messed up migrations or something use:" +
