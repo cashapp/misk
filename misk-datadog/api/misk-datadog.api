@@ -18,3 +18,7 @@ public final class misk/tracing/backends/datadog/DatadogTracingBackendModule : m
 	public fun <init> (Z)V
 }
 
+public final class misk/tracing/backends/datadog/OtlpExportTraceInterceptors {
+	public static final fun registerOtlpExportTraceInterceptor (Lkotlin/jvm/functions/Function1;)V
+}
+
