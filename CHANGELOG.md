@@ -7,6 +7,16 @@ The Changelog consequently will not be updated regularly since releases only inc
 
 Major and breaking changes will still be documented in the Changelog.
 
+Virtual-thread request limits
+===
+
+With `use_virtual_threads: true`, Jetty no longer runs an unlimited number of requests at once. Each request still gets
+a new virtual thread, now named `jetty-virtual-thread-N`, but at most `jetty_max_thread_pool_size` (default 200) run at
+once and at most `jetty_max_thread_pool_queue_size` (default 300) more wait. Jetty rejects the rest the same way it does
+when the platform thread pool is full. The `jetty_thread_pool_*` metrics now report these limits instead of the
+platform pool's threads. Services that turned on virtual threads to run more concurrent requests should raise
+`jetty_max_thread_pool_size`.
+
 Vitess exception metric labels
 ===
 
