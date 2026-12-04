@@ -30,7 +30,9 @@ export function buildRoutes(actions: MiskWebActionDefinition[]): MiskRoute[] {
       routeMap[groupKey] = route;
     }
     route.requestMediaTypes.push(...it.requestMediaTypes);
-    route.responseMediaTypes.push(it.responseMediaType);
+    if (it.responseMediaType) {
+      route.responseMediaTypes.push(it.responseMediaType);
+    }
     route.allowedServices.push(...it.allowedServices);
     route.allowedCapabilities.push(...it.allowedCapabilities);
     route.all.push({

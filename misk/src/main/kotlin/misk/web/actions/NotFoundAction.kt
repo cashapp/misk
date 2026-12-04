@@ -72,7 +72,7 @@ internal constructor(
         val metadata = element.action.metadata
         append("Alternative:\n")
         append("${metadata.httpMethod} ${metadata.pathPattern}\n")
-        append("Accept: ${metadata.responseMediaType}\n")
+        metadata.responseMediaType?.let { append("Accept: $it\n") }
         for (requestContentType in metadata.requestMediaTypes) {
           append("Content-Type: $requestContentType\n")
         }
