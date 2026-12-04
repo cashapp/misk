@@ -1,6 +1,8 @@
 package misk.web.sse
 
+import kotlin.reflect.typeOf
 import okhttp3.Headers
+import okhttp3.MediaType.Companion.toMediaType
 import okio.Buffer
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -142,6 +144,19 @@ class ServerSentEventMarshallerTest {
 
     val unmarshalled = unmarshalEvent(input)
     assertThat(unmarshalled).isEqualTo(ServerSentEvent(data = "Test", event = "test"))
+  }
+
+  @Test
+  fun `factories match media type with charset parameter or different case`() {
+    val marshallerFactory = ServerSentEventMarshaller.Factory()
+    val unmarshallerFactory = ServerSentEventUnmarshaller.Factory()
+    val sseType = typeOf<ServerSentEvent>()
+
+    for (raw in listOf("text/event-stream;charset=utf-8", "Text/Event-Stream")) {
+      val mediaType = raw.toMediaType()
+      assertThat(marshallerFactory.create(mediaType, sseType)).isSameAs(ServerSentEventMarshaller)
+      assertThat(unmarshallerFactory.create(mediaType, sseType)).isSameAs(ServerSentEventUnmarshaller)
+    }
   }
 
   private fun marshalEvent(event: ServerSentEvent): String {

@@ -32,6 +32,7 @@ import okhttp3.sse.EventSource
 import okhttp3.sse.EventSourceListener
 import okhttp3.sse.EventSources
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
@@ -231,6 +232,39 @@ class SseActionTest {
     assertThat(response.header("X-Accel-Buffering")).isEqualTo("no")
   }
 
+  @Test
+  fun `sse with charset parameter in response content type`() = runTest {
+    val request =
+      Request.Builder()
+        .url(jettyService.httpServerUrl.newBuilder().encodedPath("/sse_charset").build())
+        .header("Accept", MediaTypes.SERVER_EVENT_STREAM)
+        .build()
+
+    val events = mutableListOf<ServerSentEvent>()
+    val response = suspendCoroutine { cont ->
+      EventSources.createFactory(httpClient)
+        .newEventSource(
+          request,
+          object : EventSourceListener() {
+            override fun onOpen(eventSource: EventSource, response: Response) {}
+
+            override fun onEvent(eventSource: EventSource, id: String?, type: String?, data: String) {
+              events.add(ServerSentEvent(id = id, event = type, data = data))
+            }
+
+            override fun onClosed(eventSource: EventSource) {
+              cont.resume(events.size)
+            }
+
+            override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
+              fail("SSE connection failed: ${t?.message ?: response?.message}")
+            }
+          },
+        )
+    }
+    assertThat(response).isEqualTo(10)
+  }
+
   class TestModule : KAbstractModule() {
     override fun configure() {
       install(WebServerTestingModule())
@@ -238,6 +272,24 @@ class SseActionTest {
       install(WebActionModule.create<HelloAction>())
       install(WebActionModule.create<BlockingSeverSentEventsAction>())
       install(WebActionModule.create<SuspendingSeverSentEventsAction>())
+      install(WebActionModule.create<CharsetServerSentEventsAction>())
+    }
+  }
+}
+
+class CharsetServerSentEventsAction @Inject constructor(private val moshi: Moshi) : WebAction {
+  @Suppress("unused")
+  @Get("/sse_charset")
+  @ResponseContentType("text/event-stream;charset=utf-8")
+  @Unauthenticated
+  suspend fun handle(responseChannel: SendChannel<ServerSentEvent>) {
+    for (i in 1..10) {
+      responseChannel.send(
+        ServerSentEvent(
+          id = "$i",
+          data = moshi.adapter<Feature>().toJson(Feature(name = "Feature $i", lat = i, lon = i * 10)),
+        )
+      )
     }
   }
 }

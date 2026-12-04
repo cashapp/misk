@@ -63,6 +63,19 @@ internal class TypedHttpClientTest {
   }
 
   @Test
+  fun useTypedClientWithWireAndParameterizedMediaTypes() {
+    val typedClientFactory = clientInjector.getInstance(TypedClientFactory::class.java)
+    val client =
+      typedClientFactory.build<ReturnAProtoDinosaurWithParams>(
+        HttpClientEndpointConfig(jetty.httpServerUrl.toString()),
+        "protoDinoParams",
+      )
+    val response = client.getDinosaur(Dinosaur.Builder().name("trex").build()).execute()
+    assertThat(response.code()).isEqualTo(200)
+    assertThat(response.body()?.name).isEqualTo("supertrex")
+  }
+
+  @Test
   fun buildDynamicClients() {
     val typedClientFactory = clientInjector.getInstance(TypedClientFactory::class.java)
 
@@ -137,6 +150,15 @@ internal class TypedHttpClientTest {
   interface ReturnAProtoDinosaur {
     @POST("/protodinos")
     @Headers("Accept: " + MediaTypes.APPLICATION_PROTOBUF, "Content-type: " + MediaTypes.APPLICATION_PROTOBUF)
+    fun getDinosaur(@Body request: Dinosaur): Call<Dinosaur>
+  }
+
+  interface ReturnAProtoDinosaurWithParams {
+    @POST("/protodinos")
+    @Headers(
+      "Accept: application/x-protobuf, application/json",
+      "Content-type: Application/X-Protobuf; charset=utf-8",
+    )
     fun getDinosaur(@Body request: Dinosaur): Call<Dinosaur>
   }
 
