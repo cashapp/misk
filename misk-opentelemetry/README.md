@@ -1,7 +1,8 @@
 # misk-opentelemetry
 
 OpenTelemetry SDK setup for Misk services. Jetty server, thread-pool, and connection metrics live
-in [`misk-opentelemetry-jetty`](../misk-opentelemetry-jetty/README.md).
+in [`misk-opentelemetry-jetty`](../misk-opentelemetry-jetty/README.md), and HikariCP connection-pool
+metrics in [`misk-opentelemetry-jdbc`](../misk-opentelemetry-jdbc/README.md).
 
 ## Setup
 

@@ -224,6 +224,7 @@ okioFakefilesystem = { module = "com.squareup.okio:okio-fakefilesystem", version
 openTelemetryApi = { module = "io.opentelemetry:opentelemetry-api", version.ref = "openTelemetry" }
 openTelemetryBom = { module = "io.opentelemetry:opentelemetry-bom", version.ref = "openTelemetry" }
 openTelemetryExporterOtlp = { module = "io.opentelemetry:opentelemetry-exporter-otlp", version.ref = "openTelemetry" }
+openTelemetryHikari = { module = "io.opentelemetry.instrumentation:opentelemetry-hikaricp-3.0", version.ref = "openTelemetryInstrumentationAlpha" }
 openTelemetryInstrumentationApi = { module = "io.opentelemetry.instrumentation:opentelemetry-instrumentation-api", version.ref = "openTelemetryInstrumentation" }
 openTelemetryJmx = { module = "io.opentelemetry.instrumentation:opentelemetry-jmx-metrics", version.ref = "openTelemetryInstrumentationAlpha" }
 openTelemetryRuntime = { module = "io.opentelemetry.instrumentation:opentelemetry-runtime-telemetry", version.ref = "openTelemetryInstrumentationAlpha" }

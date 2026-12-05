@@ -2,6 +2,7 @@ package misk.jdbc
 
 import com.google.inject.Provider
 import com.zaxxer.hikari.metrics.MetricsTrackerFactory
+import com.zaxxer.hikari.metrics.prometheus.PrometheusMetricsTrackerFactory
 import io.opentracing.Tracer
 import io.prometheus.client.CollectorRegistry
 import jakarta.inject.Inject
@@ -97,6 +98,7 @@ constructor(
     }
 
     newMultibinder<DataSourceDecorator>(qualifier)
+    newMultibinder<MetricsTrackerFactoryDecorator>()
 
     // Only bind SchemaMigrator-related services if installSchemaMigrator is true
     // and migrations are not externally managed.
@@ -183,6 +185,7 @@ constructor(
 
     // Bind DataSourceService.
     val dataSourceDecoratorsProvider = getProvider(dataSourceDecoratorsKey)
+    val metricsTrackerFactoryDecoratorsProvider = getProvider(setOfType(MetricsTrackerFactoryDecorator::class).toKey())
     bind(keyOf<DataSource>(qualifier)).toProvider(keyOf<DataSourceService>(qualifier))
     bind(keyOf<DataSourceService>(qualifier))
       .toProvider(
@@ -190,6 +193,7 @@ constructor(
           @com.google.inject.Inject(optional = true) var registry: CollectorRegistry? = null
 
           override fun get(): DataSourceService {
+            val defaultMetricsTrackerFactory = metricsTrackerFactory ?: registry?.let(::PrometheusMetricsTrackerFactory)
             return DataSourceService(
               qualifier = qualifier,
               baseConfig = config,
@@ -197,7 +201,10 @@ constructor(
               dataSourceDecorators = dataSourceDecoratorsProvider.get(),
               databasePool = databasePool,
               collectorRegistry = registry,
-              metricsTrackerFactory = metricsTrackerFactory,
+              metricsTrackerFactory =
+                metricsTrackerFactoryDecoratorsProvider.get().fold(defaultMetricsTrackerFactory) { factory, decorator ->
+                  decorator.decorate(factory)
+                },
             )
           }
         }
