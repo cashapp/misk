@@ -488,6 +488,10 @@ public final class misk/jdbc/JdbcTestingModule : misk/inject/KAbstractModule {
 	public synthetic fun <init> (Lkotlin/reflect/KClass;Ljava/util/List;Ljava/util/List;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 }
 
+public abstract interface class misk/jdbc/MetricsTrackerFactoryDecorator {
+	public abstract fun decorate (Lcom/zaxxer/hikari/metrics/MetricsTrackerFactory;)Lcom/zaxxer/hikari/metrics/MetricsTrackerFactory;
+}
+
 public abstract interface class misk/jdbc/MigrationStatus {
 	public fun message ()Ljava/lang/String;
 }
