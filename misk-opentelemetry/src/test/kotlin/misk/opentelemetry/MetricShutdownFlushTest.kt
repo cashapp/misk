@@ -79,6 +79,22 @@ internal class MetricShutdownFlushTest {
   }
 
   @Test
+  fun `closing waits for span shutdown that finishes asynchronously`() {
+    // BatchSpanProcessor shuts its exporter down on its worker thread, after sdk.shutdown() has returned.
+    val metricExports = InFlightMetricExports()
+    val spanExporter = DelayedSpanExporter(exportDuration = Duration.ofMillis(100))
+    val sdk =
+      sdk(
+        metricExports.track(SlowExporter(exportDuration = Duration.ZERO)),
+        SdkTracerProvider.builder().addSpanProcessor(BatchSpanProcessor.builder(spanExporter).build()).build(),
+      )
+
+    closeAfterMetricExports(sdk, metricExports, Duration.ofSeconds(5))
+
+    assertThat(spanExporter.shutDown).isTrue()
+  }
+
+  @Test
   fun `tracked exporter keeps the selectors the SDK reads`() {
     val tracked = InFlightMetricExports().track(SlowExporter(exportDuration = null))
 
@@ -106,15 +122,27 @@ internal class MetricShutdownFlushTest {
       .setTracerProvider(tracerProvider)
       .build()
 
-  /** Completes each export [exportDuration] after it starts; [exportedSpans] counts the spans of completed exports. */
+  /**
+   * Completes each export, and its own shutdown, [exportDuration] after it starts. [exportedSpans] counts the spans of
+   * completed exports; [shutDown] is set once shutdown completes.
+   */
   private inner class DelayedSpanExporter(private val exportDuration: Duration) : SpanExporter {
     @Volatile var exportedSpans = 0
+    @Volatile var shutDown = false
 
-    override fun export(spans: Collection<SpanData>): CompletableResultCode {
+    override fun export(spans: Collection<SpanData>): CompletableResultCode = completeLater {
+      exportedSpans += spans.size
+    }
+
+    override fun flush(): CompletableResultCode = CompletableResultCode.ofSuccess()
+
+    override fun shutdown(): CompletableResultCode = completeLater { shutDown = true }
+
+    private fun completeLater(onComplete: () -> Unit): CompletableResultCode {
       val result = CompletableResultCode()
       scheduler.schedule(
         {
-          exportedSpans += spans.size
+          onComplete()
           result.succeed()
         },
         exportDuration.toMillis(),
@@ -122,10 +150,6 @@ internal class MetricShutdownFlushTest {
       )
       return result
     }
-
-    override fun flush(): CompletableResultCode = CompletableResultCode.ofSuccess()
-
-    override fun shutdown(): CompletableResultCode = CompletableResultCode.ofSuccess()
   }
 
   /**

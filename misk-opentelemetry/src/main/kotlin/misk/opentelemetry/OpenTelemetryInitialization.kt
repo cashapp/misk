@@ -210,9 +210,13 @@ internal fun closeAfterMetricExports(sdk: OpenTelemetrySdk, exports: InFlightMet
   if (!exports.awaitCompleted(deadlineNanos)) {
     logger.warn { "Shutting down the OpenTelemetry SDK with metric exports still in flight after $timeout" }
   }
-  // Shutting down blocks on the readers' final flush, which an unreachable collector can hold for seconds; a daemon
-  // thread keeps that within the timeout, and the exiting JVM abandons it.
-  val shutdown = thread(name = "opentelemetry-sdk-close", isDaemon = true) { sdk.shutdown() }
+  // Shutting down blocks on the readers' final flush, which an unreachable collector can hold for seconds, and finishes
+  // span and log shutdown asynchronously on their workers. A daemon thread waits for both within the timeout, and the
+  // exiting JVM abandons it.
+  val shutdown =
+    thread(name = "opentelemetry-sdk-close", isDaemon = true) {
+      sdk.shutdown().join(deadlineNanos - System.nanoTime(), TimeUnit.NANOSECONDS)
+    }
   shutdown.join(TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()).coerceAtLeast(1))
   if (shutdown.isAlive) {
     logger.warn { "The OpenTelemetry SDK was still shutting down after $timeout" }
