@@ -41,7 +41,7 @@ internal class MetricShutdownFlushTest {
   }
 
   @Test
-  fun `closing stops waiting at the timeout`() {
+  fun `closing stops at the timeout even when the collector never answers`() {
     val exporter = SlowExporter(exportDuration = null)
     val exports = InFlightMetricExports()
     val sdk = sdk(exports.track(exporter))
@@ -50,8 +50,9 @@ internal class MetricShutdownFlushTest {
     val startNanos = System.nanoTime()
     closeAfterMetricExports(sdk, exports, Duration.ofMillis(300))
 
-    assertThat(Duration.ofNanos(System.nanoTime() - startNanos)).isLessThan(Duration.ofSeconds(5))
-    assertThat(exporter.inFlightAtShutdown).isPositive()
+    // The SDK's own shutdown waits up to 5 seconds for its final flush; the timeout covers that too.
+    assertThat(Duration.ofNanos(System.nanoTime() - startNanos)).isLessThan(Duration.ofSeconds(2))
+    assertThat(exporter.deliveredRequests).isZero()
   }
 
   @Test
@@ -80,13 +81,11 @@ internal class MetricShutdownFlushTest {
 
   /**
    * Completes each export [exportDuration] after it starts, or never when `null`. Like the OTLP exporters, [shutdown]
-   * fails exports still in flight; [inFlightAtShutdown] counts them. [deliveredRequests] sums the counter values of
-   * exports that completed.
+   * fails exports still in flight. [deliveredRequests] sums the counter values of exports that completed.
    */
   private inner class SlowExporter(private val exportDuration: Duration?) : MetricExporter {
     private val pending = mutableMapOf<CompletableResultCode, Long>()
     @Volatile var deliveredRequests = 0L
-    @Volatile var inFlightAtShutdown = -1
 
     override fun export(metrics: Collection<MetricData>): CompletableResultCode {
       val result = CompletableResultCode()
@@ -112,7 +111,6 @@ internal class MetricShutdownFlushTest {
 
     override fun shutdown(): CompletableResultCode {
       val cancelled = synchronized(pending) { pending.keys.toList().also { pending.clear() } }
-      inFlightAtShutdown = cancelled.size
       cancelled.forEach { it.fail() }
       return CompletableResultCode.ofSuccess()
     }

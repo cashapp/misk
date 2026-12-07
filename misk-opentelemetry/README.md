@@ -28,8 +28,11 @@ autoconfigure it:
   `OTEL_INSTRUMENTATION_RUNTIME_TELEMETRY_EMIT_EXPERIMENTAL_JFR_METRICS=true` to add JFR-based
   metrics; they cost memory and only start when metrics export;
 - replaces autoconfigure's shutdown hook with one that waits up to 60 seconds for Misk
-  applications binding `OpenTelemetryModule` to stop before closing the SDK, so metrics recorded
-  while services drain are still exported.
+  applications binding `OpenTelemetryModule` to stop, so metrics recorded while services drain
+  are still exported. It then flushes metrics, waits for in-flight exports and shuts the SDK down
+  within `shutdownTimeout` (10 seconds by default). Keep that, plus the application's own
+  shutdown, within the time the platform allows the process to stop, such as a Kubernetes
+  termination grace period less any preStop delay.
 
 Pass `customize` to supply application defaults or customizers on the autoconfigure builder, and
 `onInitialized` to act on the resolved configuration once the SDK is published:
