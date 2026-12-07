@@ -151,33 +151,7 @@ private constructor(private val injectorGenerator: () -> Injector, commands: Lis
       injector.getExistingBinding(setOfType(MiskApplicationListener::class).toKey())?.provider?.get().orEmpty()
     applicationListeners.notifyEach("applicationStarted") { it.applicationStarted() }
 
-    shutdownHook =
-      thread(start = false) {
-        try {
-          measureTimeMillis {
-              log.info { "received a shutdown hook! performing an orderly shutdown" }
-              serviceManager.stopAsync()
-              serviceManager.awaitStopped()
-
-              if (jettyEnabled) {
-                // Synchronously stops Jetty Service if it is still running, otherwise no-ops.
-                // Jetty will already be shut down when either:
-                // webConfig.sleep_in_ms is <= 0 OR
-                // (webConfig.health_port >= 0 AND webConfig.health_dedicated_jetty_instance == true)
-                val jettyService = injector.getInstance<JettyService>()
-                jettyService.stop()
-
-                // Synchronously stop Jetty Health Service if it is running, otherwise no-ops.
-                // Use Guava Service methods to ensure main thread awaitTerminated is handled correctly.
-                jettyHealthService?.stopAsync()
-                jettyHealthService?.awaitTerminated()
-              }
-            }
-            .also { log.info { "orderly shutdown complete in ${it.milliseconds}" } }
-        } finally {
-          applicationListeners.notifyEach("applicationStopped") { it.applicationStopped() }
-        }
-      }
+    shutdownHook = shutdownThread(serviceManager, jettyEnabled, jettyHealthService, applicationListeners)
     val shutdown: RunningMiskApplication =
       object : RunningMiskApplication {
         override fun stop() {
@@ -208,6 +182,40 @@ private constructor(private val injectorGenerator: () -> Injector, commands: Lis
       }
     return shutdown
   }
+
+  /** Stops the services, then Jetty and the health server, then notifies [applicationListeners]. */
+  private fun shutdownThread(
+    serviceManager: ServiceManager,
+    jettyEnabled: Boolean,
+    jettyHealthService: JettyHealthService?,
+    applicationListeners: Set<MiskApplicationListener>,
+  ): Thread =
+    thread(start = false) {
+      try {
+        measureTimeMillis {
+            log.info { "received a shutdown hook! performing an orderly shutdown" }
+            serviceManager.stopAsync()
+            serviceManager.awaitStopped()
+
+            if (jettyEnabled) {
+              // Synchronously stops Jetty Service if it is still running, otherwise no-ops.
+              // Jetty will already be shut down when either:
+              // webConfig.sleep_in_ms is <= 0 OR
+              // (webConfig.health_port >= 0 AND webConfig.health_dedicated_jetty_instance == true)
+              val jettyService = injector.getInstance<JettyService>()
+              jettyService.stop()
+
+              // Synchronously stop Jetty Health Service if it is running, otherwise no-ops.
+              // Use Guava Service methods to ensure main thread awaitTerminated is handled correctly.
+              jettyHealthService?.stopAsync()
+              jettyHealthService?.awaitTerminated()
+            }
+          }
+          .also { log.info { "orderly shutdown complete in ${it.milliseconds}" } }
+      } finally {
+        applicationListeners.notifyEach("applicationStopped") { it.applicationStopped() }
+      }
+    }
 
   /**
    * Calls [notify] for every listener, logging rather than propagating a failure so one listener can't skip the rest or
