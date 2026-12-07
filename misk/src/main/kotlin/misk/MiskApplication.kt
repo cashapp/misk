@@ -8,7 +8,6 @@ import com.google.inject.Guice
 import com.google.inject.Injector
 import com.google.inject.Key
 import com.google.inject.Module
-import misk.web.WebConfig
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.concurrent.thread
@@ -16,7 +15,10 @@ import kotlin.system.measureTimeMillis
 import kotlin.time.Duration.Companion.milliseconds
 import misk.inject.KAbstractModule
 import misk.inject.getInstance
+import misk.inject.setOfType
+import misk.inject.toKey
 import misk.logging.getLogger
+import misk.web.WebConfig
 import misk.web.jetty.JettyHealthService
 import misk.web.jetty.JettyService
 
@@ -112,9 +114,10 @@ private constructor(private val injectorGenerator: () -> Injector, commands: Lis
     // We manage JettyHealthService outside ServiceManager because it must start and
     // shutdown last to keep the container alive via liveness checks.
     // Skip instantiation entirely when Jetty is disabled to avoid registering Jetty metrics.
-    val jettyEnabled = injector.getExistingBinding(Key.get(WebConfig::class.java))
-      ?.let { !injector.getInstance<WebConfig>().disable_jetty }
-      ?: true
+    val jettyEnabled =
+      injector.getExistingBinding(Key.get(WebConfig::class.java))?.let {
+        !injector.getInstance<WebConfig>().disable_jetty
+      } ?: true
     val jettyHealthService: JettyHealthService?
     measureTimeMillis {
         log.info { "starting services" }
@@ -132,39 +135,48 @@ private constructor(private val injectorGenerator: () -> Injector, commands: Lis
         }
 
         // Start Health Service Last to ensure any dependencies are started.
-        jettyHealthService = if (jettyEnabled) {
-          injector.getInstance<JettyHealthService>().also {
-            it.startAsync()
-            it.awaitRunning()
+        jettyHealthService =
+          if (jettyEnabled) {
+            injector.getInstance<JettyHealthService>().also {
+              it.startAsync()
+              it.awaitRunning()
+            }
+          } else {
+            null
           }
-        } else {
-          null
-        }
       }
       .also { log.info { "all services started successfully in ${it.milliseconds}" } }
 
+    val applicationListeners =
+      injector.getExistingBinding(setOfType(MiskApplicationListener::class).toKey())?.provider?.get().orEmpty()
+    applicationListeners.forEach { it.applicationStarted() }
+
     shutdownHook =
       thread(start = false) {
-        measureTimeMillis {
-            log.info { "received a shutdown hook! performing an orderly shutdown" }
-            serviceManager.stopAsync()
-            serviceManager.awaitStopped()
+        try {
+          measureTimeMillis {
+              log.info { "received a shutdown hook! performing an orderly shutdown" }
+              serviceManager.stopAsync()
+              serviceManager.awaitStopped()
 
-            if (jettyEnabled) {
-              // Synchronously stops Jetty Service if it is still running, otherwise no-ops.
-              // Jetty will already be shut down when either:
-              // webConfig.sleep_in_ms is <= 0 OR
-              // (webConfig.health_port >= 0 AND webConfig.health_dedicated_jetty_instance == true)
-              val jettyService = injector.getInstance<JettyService>()
-              jettyService.stop()
+              if (jettyEnabled) {
+                // Synchronously stops Jetty Service if it is still running, otherwise no-ops.
+                // Jetty will already be shut down when either:
+                // webConfig.sleep_in_ms is <= 0 OR
+                // (webConfig.health_port >= 0 AND webConfig.health_dedicated_jetty_instance == true)
+                val jettyService = injector.getInstance<JettyService>()
+                jettyService.stop()
 
-              // Synchronously stop Jetty Health Service if it is running, otherwise no-ops.
-              // Use Guava Service methods to ensure main thread awaitTerminated is handled correctly.
-              jettyHealthService?.stopAsync()
-              jettyHealthService?.awaitTerminated()
+                // Synchronously stop Jetty Health Service if it is running, otherwise no-ops.
+                // Use Guava Service methods to ensure main thread awaitTerminated is handled correctly.
+                jettyHealthService?.stopAsync()
+                jettyHealthService?.awaitTerminated()
+              }
             }
-          }
-          .also { log.info { "orderly shutdown complete in ${it.milliseconds}" } }
+            .also { log.info { "orderly shutdown complete in ${it.milliseconds}" } }
+        } finally {
+          applicationListeners.forEach { it.applicationStopped() }
+        }
       }
     val shutdown: RunningMiskApplication =
       object : RunningMiskApplication {
