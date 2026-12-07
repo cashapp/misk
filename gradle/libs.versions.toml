@@ -232,8 +232,10 @@ openTelemetrySdk = { module = "io.opentelemetry:opentelemetry-sdk", version.ref 
 openTelemetrySdkAutoconfigure = { module = "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure", version.ref = "openTelemetry" }
 openTelemetrySdkAutoconfigureSpi = { module = "io.opentelemetry:opentelemetry-sdk-extension-autoconfigure-spi", version.ref = "openTelemetry" }
 openTelemetrySdkCommon = { module = "io.opentelemetry:opentelemetry-sdk-common", version.ref = "openTelemetry" }
+openTelemetrySdkLogs = { module = "io.opentelemetry:opentelemetry-sdk-logs", version.ref = "openTelemetry" }
 openTelemetrySdkMetrics = { module = "io.opentelemetry:opentelemetry-sdk-metrics", version.ref = "openTelemetry" }
 openTelemetrySdkTesting = { module = "io.opentelemetry:opentelemetry-sdk-testing", version.ref = "openTelemetry" }
+openTelemetrySdkTrace = { module = "io.opentelemetry:opentelemetry-sdk-trace", version.ref = "openTelemetry" }
 openTracing = { module = "io.opentracing:opentracing-api", version = "0.33.0" }
 openTracingConcurrent = { module = "io.opentracing.contrib:opentracing-concurrent", version = "0.4.0" }
 openTracingDatadog = { module = "com.datadoghq:dd-trace-ot", version.ref = "datadog" }

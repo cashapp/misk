@@ -11,6 +11,10 @@ import io.opentelemetry.sdk.metrics.data.MetricData
 import io.opentelemetry.sdk.metrics.data.MetricDataType
 import io.opentelemetry.sdk.metrics.export.MetricExporter
 import io.opentelemetry.sdk.metrics.export.PeriodicMetricReader
+import io.opentelemetry.sdk.trace.SdkTracerProvider
+import io.opentelemetry.sdk.trace.data.SpanData
+import io.opentelemetry.sdk.trace.export.BatchSpanProcessor
+import io.opentelemetry.sdk.trace.export.SpanExporter
 import java.time.Duration
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -56,6 +60,25 @@ internal class MetricShutdownFlushTest {
   }
 
   @Test
+  fun `spans are flushed while a metric export holds the timeout`() {
+    val metricExports = InFlightMetricExports()
+    val spanExporter = DelayedSpanExporter(exportDuration = Duration.ofMillis(100))
+    val sdk =
+      sdk(
+        metricExports.track(SlowExporter(exportDuration = null)),
+        SdkTracerProvider.builder()
+          .addSpanProcessor(BatchSpanProcessor.builder(spanExporter).setScheduleDelay(Duration.ofHours(1)).build())
+          .build(),
+      )
+    sdk.getMeter("test").counterBuilder("requests").build().add(1)
+    sdk.getTracer("test").spanBuilder("request").startSpan().end()
+
+    closeAfterMetricExports(sdk, metricExports, Duration.ofMillis(500))
+
+    assertThat(spanExporter.exportedSpans).isEqualTo(1)
+  }
+
+  @Test
   fun `tracked exporter keeps the selectors the SDK reads`() {
     val tracked = InFlightMetricExports().track(SlowExporter(exportDuration = null))
 
@@ -64,8 +87,11 @@ internal class MetricShutdownFlushTest {
     assertThat(tracked.getDefaultAggregation(InstrumentType.HISTOGRAM)).isSameAs(EXPONENTIAL_HISTOGRAM)
   }
 
-  /** Exports only when flushed, and stops waiting for an export after 50ms. */
-  private fun sdk(exporter: MetricExporter): OpenTelemetrySdk =
+  /** Exports metrics only when flushed, and stops waiting for a metric export after 50ms. */
+  private fun sdk(
+    exporter: MetricExporter,
+    tracerProvider: SdkTracerProvider = SdkTracerProvider.builder().build(),
+  ): OpenTelemetrySdk =
     OpenTelemetrySdk.builder()
       .setMeterProvider(
         SdkMeterProvider.builder()
@@ -77,7 +103,30 @@ internal class MetricShutdownFlushTest {
           )
           .build()
       )
+      .setTracerProvider(tracerProvider)
       .build()
+
+  /** Completes each export [exportDuration] after it starts; [exportedSpans] counts the spans of completed exports. */
+  private inner class DelayedSpanExporter(private val exportDuration: Duration) : SpanExporter {
+    @Volatile var exportedSpans = 0
+
+    override fun export(spans: Collection<SpanData>): CompletableResultCode {
+      val result = CompletableResultCode()
+      scheduler.schedule(
+        {
+          exportedSpans += spans.size
+          result.succeed()
+        },
+        exportDuration.toMillis(),
+        TimeUnit.MILLISECONDS,
+      )
+      return result
+    }
+
+    override fun flush(): CompletableResultCode = CompletableResultCode.ofSuccess()
+
+    override fun shutdown(): CompletableResultCode = CompletableResultCode.ofSuccess()
+  }
 
   /**
    * Completes each export [exportDuration] after it starts, or never when `null`. Like the OTLP exporters, [shutdown]
