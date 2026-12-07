@@ -149,7 +149,7 @@ private constructor(private val injectorGenerator: () -> Injector, commands: Lis
 
     val applicationListeners =
       injector.getExistingBinding(setOfType(MiskApplicationListener::class).toKey())?.provider?.get().orEmpty()
-    applicationListeners.forEach { it.applicationStarted() }
+    applicationListeners.notifyEach("applicationStarted") { it.applicationStarted() }
 
     shutdownHook =
       thread(start = false) {
@@ -175,7 +175,7 @@ private constructor(private val injectorGenerator: () -> Injector, commands: Lis
             }
             .also { log.info { "orderly shutdown complete in ${it.milliseconds}" } }
         } finally {
-          applicationListeners.forEach { it.applicationStopped() }
+          applicationListeners.notifyEach("applicationStopped") { it.applicationStopped() }
         }
       }
     val shutdown: RunningMiskApplication =
@@ -207,6 +207,20 @@ private constructor(private val injectorGenerator: () -> Injector, commands: Lis
         }
       }
     return shutdown
+  }
+
+  /**
+   * Calls [notify] for every listener, logging rather than propagating a failure so one listener can't skip the rest or
+   * leave the application half started, as Guava's ServiceManager does for its listeners.
+   */
+  private fun Set<MiskApplicationListener>.notifyEach(event: String, notify: (MiskApplicationListener) -> Unit) {
+    for (listener in this) {
+      try {
+        notify(listener)
+      } catch (e: Exception) {
+        log.error(e) { "$listener failed in $event" }
+      }
+    }
   }
 
   private fun startServiceAndAwaitTermination() {
