@@ -18,6 +18,8 @@ dependencies {
   implementation(libs.loggingApi)
   implementation(libs.openTelemetryRuntime)
   implementation(libs.openTelemetrySdk)
+  implementation(libs.openTelemetrySdkCommon)
+  implementation(libs.openTelemetrySdkMetrics)
   implementation(project(":misk-logging"))
 
   runtimeOnly(libs.openTelemetryExporterOtlp)

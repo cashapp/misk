@@ -6,11 +6,13 @@ import io.opentelemetry.api.GlobalOpenTelemetry
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.instrumentation.runtimetelemetry.RuntimeTelemetry
 import io.opentelemetry.instrumentation.runtimetelemetry.internal.Experimental
+import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdkBuilder
 import io.opentelemetry.sdk.autoconfigure.internal.AutoConfigureUtil
 import io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import misk.logging.getLogger
 
@@ -22,6 +24,13 @@ private const val STABLE_DATABASE_SEMCONV = "database"
 
 /** How long the SDK shutdown hook waits for running Misk applications to stop before closing the SDK anyway. */
 private val APPLICATION_STOP_TIMEOUT = Duration.ofSeconds(60)
+
+/**
+ * How long the SDK shutdown hook flushes metrics and waits for in-flight exports before closing the SDK, which cancels
+ * any still running. It covers an export retrying through a brief collector outage, and fits within a typical 30 second
+ * termination grace period once applications have stopped.
+ */
+private val METRICS_FLUSH_TIMEOUT = Duration.ofSeconds(25)
 
 /** The SDK initialized by this process's first [initializeOpenTelemetrySdk] call; later calls are no-ops. */
 private val initializedSdk = AtomicReference<OpenTelemetry>()
@@ -87,8 +96,10 @@ fun openTelemetrySdkBuilder(serviceName: String? = null): AutoConfiguredOpenTele
  *   `OTEL_INSTRUMENTATION_RUNTIME_TELEMETRY_EMIT_EXPERIMENTAL_JFR_METRICS=true` to add JFR-based metrics; they increase
  *   memory usage and only start when metrics export.
  * - The SDK is closed by a shutdown hook that first waits (up to 60 seconds) for Misk applications binding
- *   [OpenTelemetryModule] to stop, so metrics recorded while they drain are still exported. Autoconfigure's own
- *   shutdown hook is disabled, since it could close the SDK while services are still stopping.
+ *   [OpenTelemetryModule] to stop, so metrics recorded while they drain are still exported. It then flushes metrics and
+ *   waits up to 25 seconds for in-flight exports, such as one retrying through a brief collector outage, because
+ *   closing the SDK cancels them. Autoconfigure's own shutdown hook is disabled, since it could close the SDK while
+ *   services are still stopping.
  *
  * @param serviceName used as the default OTel service name; OTEL_SERVICE_NAME overrides it. Note that this default
  *   (like any `otel.service.name` value) takes precedence over a `service.name` entry in OTEL_RESOURCE_ATTRIBUTES.
@@ -122,6 +133,9 @@ fun initializeOpenTelemetrySdk(
 
     val builder = openTelemetrySdkBuilder(serviceName).disableShutdownHook()
     customize(builder)
+    // Registered after `customize`, so it counts exports of the exporter the application's customizers produce.
+    val inFlightExports = InFlightMetricExports()
+    builder.addMetricExporterCustomizer { exporter, _ -> inFlightExports.track(exporter) }
     val configuredSdk = builder.build()
     val sdk = configuredSdk.openTelemetrySdk
 
@@ -166,7 +180,7 @@ fun initializeOpenTelemetrySdk(
           {
             RunningApplications.awaitStopped(APPLICATION_STOP_TIMEOUT)
             runtimeMetrics.close()
-            if (ownsSdk) sdk.close()
+            if (ownsSdk) closeAfterMetricExports(sdk, inFlightExports, METRICS_FLUSH_TIMEOUT)
           },
           "opentelemetry-sdk-shutdown",
         )
@@ -174,4 +188,17 @@ fun initializeOpenTelemetrySdk(
     initializedSdk.set(otel)
     otel
   }
+}
+
+/**
+ * Flushes [sdk]'s metrics and waits for every in-flight export, within [timeout] altogether, then closes [sdk]. Closing
+ * first would cancel exports still in flight and drop their data.
+ */
+internal fun closeAfterMetricExports(sdk: OpenTelemetrySdk, exports: InFlightMetricExports, timeout: Duration) {
+  val deadlineNanos = System.nanoTime() + timeout.toNanos()
+  sdk.sdkMeterProvider.forceFlush().join(timeout.toNanos(), TimeUnit.NANOSECONDS)
+  if (!exports.awaitCompleted(deadlineNanos)) {
+    logger.warn { "Closing the OpenTelemetry SDK with metric exports still in flight after $timeout" }
+  }
+  sdk.close()
 }
