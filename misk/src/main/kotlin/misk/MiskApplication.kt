@@ -110,6 +110,9 @@ private constructor(private val injectorGenerator: () -> Injector, commands: Lis
     log.info { "creating application injector" }
     injector = injectorGenerator()
     val serviceManager = injector.getInstance<ServiceManager>()
+    // Resolved before anything starts, so a listener that can't be loaded fails start() with nothing running.
+    val applicationListeners =
+      injector.getExistingBinding(setOfType(MiskApplicationListener::class).toKey())?.provider?.get().orEmpty()
 
     // We manage JettyHealthService outside ServiceManager because it must start and
     // shutdown last to keep the container alive via liveness checks.
@@ -147,8 +150,6 @@ private constructor(private val injectorGenerator: () -> Injector, commands: Lis
       }
       .also { log.info { "all services started successfully in ${it.milliseconds}" } }
 
-    val applicationListeners =
-      injector.getExistingBinding(setOfType(MiskApplicationListener::class).toKey())?.provider?.get().orEmpty()
     applicationListeners.notifyEach("applicationStarted") { it.applicationStarted() }
 
     shutdownHook = shutdownThread(serviceManager, jettyEnabled, jettyHealthService, applicationListeners)

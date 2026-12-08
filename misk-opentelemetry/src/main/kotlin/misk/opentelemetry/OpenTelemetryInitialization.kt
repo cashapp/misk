@@ -100,8 +100,10 @@ fun openTelemetrySdkBuilder(serviceName: String? = null): AutoConfiguredOpenTele
  * - The SDK is closed by a shutdown hook that first waits (up to 60 seconds) for Misk applications binding
  *   [OpenTelemetryModule] to stop, so metrics recorded while they drain are still exported. It then flushes metrics,
  *   spans and logs together, waits for in-flight metric exports, such as one retrying through a brief collector outage,
- *   because closing the SDK cancels them, and shuts the SDK down, all within [shutdownTimeout]. Autoconfigure's own
- *   shutdown hook is disabled, since it could close the SDK while services are still stopping.
+ *   because closing the SDK cancels them, and shuts the SDK down, all within [shutdownTimeout]. It waits only for the
+ *   exports of autoconfigured metric exporters: a metric reader that `customize` registers itself is flushed, but its
+ *   in-flight exports are not waited for. Autoconfigure's own shutdown hook is disabled, since it could close the SDK
+ *   while services are still stopping.
  *
  * @param serviceName used as the default OTel service name; OTEL_SERVICE_NAME overrides it. Note that this default
  *   (like any `otel.service.name` value) takes precedence over a `service.name` entry in OTEL_RESOURCE_ATTRIBUTES.
@@ -137,12 +139,8 @@ fun initializeOpenTelemetrySdk(
     // Configure it before building and globally publishing the SDK.
     configureStableDatabaseSemconv()
 
-    val builder = openTelemetrySdkBuilder(serviceName).disableShutdownHook()
-    customize(builder)
-    // Registered after `customize`, so it counts exports of the exporter the application's customizers produce.
     val inFlightExports = InFlightMetricExports()
-    builder.addMetricExporterCustomizer { exporter, _ -> inFlightExports.track(exporter) }
-    val configuredSdk = builder.build()
+    val configuredSdk = processSdkBuilder(serviceName, customize, inFlightExports).build()
     val sdk = configuredSdk.openTelemetrySdk
 
     // Publish separately from building so that only a conflicting global, not a failure in `customize` or while
@@ -194,6 +192,22 @@ fun initializeOpenTelemetrySdk(
     initializedSdk.set(otel)
     otel
   }
+}
+
+/**
+ * The process SDK's builder: Misk's base configuration, then the application's [customize], then [inFlightExports]
+ * tracking. Tracking is registered last, so the application's metric exporter customizers see the configured exporter
+ * rather than the tracking wrapper, and the tracker counts the exporter they produce.
+ */
+internal fun processSdkBuilder(
+  serviceName: String?,
+  customize: (AutoConfiguredOpenTelemetrySdkBuilder) -> Unit,
+  inFlightExports: InFlightMetricExports,
+): AutoConfiguredOpenTelemetrySdkBuilder {
+  val builder = openTelemetrySdkBuilder(serviceName).disableShutdownHook()
+  customize(builder)
+  builder.addMetricExporterCustomizer { exporter, _ -> inFlightExports.track(exporter) }
+  return builder
 }
 
 /**
