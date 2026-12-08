@@ -70,9 +70,13 @@ Breaking changes:
   error instead.
 - The `list_changed`, `subscribe` and `enforce_strict_capabilities` config fields are deprecated and ignored.
 
-New: titles and icons for the server, tools, prompts and resources; `reportProgress`; `requestMeta`, with
-`withRequestMeta` for unit tests; completion through `McpCompletionProvider`; and multi round-trip requests
-(`inputRequired`), whose state is signed with the misk-crypto MAC key named by `request_state_key`.
+New: titles and icons for the server, tools, prompts and resources; `meta` on resources and resource templates;
+`reportProgress`; `requestMeta`, with `withRequestMeta` for unit tests; `requireClientExtension`; completion through
+`McpCompletionProvider`; and multi round-trip requests (`inputRequired`), whose state is signed with the misk-crypto
+MAC key named by `request_state_key`.
+
+`tools/list` and `prompts/list` return their items sorted by name, and `resources/list` and `resources/templates/list`
+sorted by URI and URI template. Prompts and resources used to come in registration order.
 
 Virtual-thread request limits
 ===

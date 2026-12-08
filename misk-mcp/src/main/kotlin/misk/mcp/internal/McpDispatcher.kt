@@ -23,6 +23,7 @@ import misk.mcp.McpJson
 import misk.mcp.McpMetrics
 import misk.mcp.MiskMcpServer
 import misk.mcp.key
+import misk.mcp.protocol.CacheScope
 import misk.mcp.protocol.CallToolRequest
 import misk.mcp.protocol.CallToolRequestParams
 import misk.mcp.protocol.CallToolResult
@@ -88,7 +89,9 @@ internal fun JSONRPCRequest.meta(): RequestMeta? = (params?.get("_meta") as? Jso
 /** A request refused before dispatch, and the HTTP status to send its error with. */
 internal class McpRejection(val status: Int, val error: JSONRPCError)
 
-/** Routes JSON-RPC requests to the server's tools, resources and prompts, inline on the caller's coroutine. */
+/**
+ * Routes JSON-RPC requests to the server's tools, resources, prompts and extensions, inline on the caller's coroutine.
+ */
 @OptIn(ExperimentalMiskApi::class)
 internal class McpDispatcher(private val server: MiskMcpServer) {
 
@@ -234,7 +237,7 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
           InitializeResult.serializer(),
           InitializeResult(
             protocolVersion = version,
-            capabilities = server.capabilities,
+            capabilities = server.legacyCapabilities,
             serverInfo = server.serverInfo,
             instructions = server.instructions,
           ),
@@ -244,7 +247,10 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
       else -> dispatchFeature(request, McpEra.Legacy) ?: throw methodNotFound(request.method)
     }
 
-  /** Handles the methods both eras share, or returns null when the method is unknown or its capability is off. */
+  /**
+   * Handles the methods both eras share, and the extensions' methods for modern requests. Returns null when the method
+   * is unknown or its capability is off.
+   */
   private suspend fun dispatchFeature(request: JSONRPCRequest, era: McpEra): JsonObject? {
     if (!capabilityEnabled(request.method)) return null
     return when (request.method) {
@@ -287,7 +293,7 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
           CompleteResult.serializer(),
           complete(CompleteRequest(decodeParams(request, CompleteRequestParams.serializer()))),
         )
-      else -> null
+      else -> server.extensionMethods[request.method]?.takeIf { era == McpEra.Modern }?.handle?.invoke(request)
     }
   }
 
@@ -302,7 +308,7 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
       McpMethod.RESOURCES_TEMPLATES_LIST,
       McpMethod.RESOURCES_READ -> capabilities.resources != null
       McpMethod.COMPLETION_COMPLETE -> capabilities.completions != null
-      else -> false
+      else -> method in server.extensionMethods
     }
   }
 
@@ -404,12 +410,15 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
       result.forEach { (key, value) -> put(key, value) }
       if ("resultType" !in result) put("resultType", "complete")
       put("_meta", JsonObject(meta))
-      if (method in CACHEABLE_METHODS) {
-        put("ttlMs", 0)
-        put("cacheScope", "private")
+      cacheHints(method)?.let { hints ->
+        put("ttlMs", hints.ttlMs)
+        put("cacheScope", McpJson.encodeToJsonElement(CacheScope.serializer(), hints.scope))
       }
     }
   }
+
+  private fun cacheHints(method: String): CacheHints? =
+    if (method in CORE_METHODS) CORE_CACHE_HINTS[method] else server.extensionMethods[method]?.cacheHints
 
   private fun <T> decodeParams(request: JSONRPCRequest, deserializer: KSerializer<T>): T =
     try {
@@ -443,14 +452,31 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
     private const val BASE64_PREFIX = "=?base64?"
     private const val BASE64_SUFFIX = "?="
 
-    private val CACHEABLE_METHODS =
+    /** The methods misk-mcp serves itself. Extensions can't serve these. */
+    val CORE_METHODS =
       setOf(
         McpMethod.SERVER_DISCOVER,
+        McpMethod.INITIALIZE,
+        McpMethod.PING,
         McpMethod.TOOLS_LIST,
+        McpMethod.TOOLS_CALL,
         McpMethod.PROMPTS_LIST,
+        McpMethod.PROMPTS_GET,
         McpMethod.RESOURCES_LIST,
         McpMethod.RESOURCES_TEMPLATES_LIST,
         McpMethod.RESOURCES_READ,
+        McpMethod.COMPLETION_COMPLETE,
       )
+
+    private val CORE_CACHE_HINTS =
+      listOf(
+          McpMethod.SERVER_DISCOVER,
+          McpMethod.TOOLS_LIST,
+          McpMethod.PROMPTS_LIST,
+          McpMethod.RESOURCES_LIST,
+          McpMethod.RESOURCES_TEMPLATES_LIST,
+          McpMethod.RESOURCES_READ,
+        )
+        .associateWith { CacheHints.Uncached }
   }
 }

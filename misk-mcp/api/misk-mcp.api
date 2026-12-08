@@ -1,3 +1,7 @@
+public final class misk/mcp/ClientExtensionsKt {
+	public static final fun requireClientExtension (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface annotation class misk/mcp/Description : java/lang/annotation/Annotation {
 	public abstract fun value ()Ljava/lang/String;
 }
@@ -106,6 +110,7 @@ public final class misk/mcp/McpPromptModule$Companion {
 public abstract interface class misk/mcp/McpResource {
 	public abstract fun getDescription ()Ljava/lang/String;
 	public fun getIcons ()Ljava/util/List;
+	public fun getMeta ()Lkotlinx/serialization/json/JsonObject;
 	public fun getMimeType ()Ljava/lang/String;
 	public abstract fun getName ()Ljava/lang/String;
 	public fun getTitle ()Ljava/lang/String;
@@ -115,6 +120,7 @@ public abstract interface class misk/mcp/McpResource {
 
 public final class misk/mcp/McpResource$DefaultImpls {
 	public static fun getIcons (Lmisk/mcp/McpResource;)Ljava/util/List;
+	public static fun getMeta (Lmisk/mcp/McpResource;)Lkotlinx/serialization/json/JsonObject;
 	public static fun getMimeType (Lmisk/mcp/McpResource;)Ljava/lang/String;
 	public static fun getTitle (Lmisk/mcp/McpResource;)Ljava/lang/String;
 }
@@ -132,6 +138,7 @@ public final class misk/mcp/McpResourceModule$Companion {
 public abstract interface class misk/mcp/McpResourceTemplate {
 	public abstract fun getDescription ()Ljava/lang/String;
 	public fun getIcons ()Ljava/util/List;
+	public fun getMeta ()Lkotlinx/serialization/json/JsonObject;
 	public fun getMimeType ()Ljava/lang/String;
 	public abstract fun getName ()Ljava/lang/String;
 	public fun getTitle ()Ljava/lang/String;
@@ -141,6 +148,7 @@ public abstract interface class misk/mcp/McpResourceTemplate {
 
 public final class misk/mcp/McpResourceTemplate$DefaultImpls {
 	public static fun getIcons (Lmisk/mcp/McpResourceTemplate;)Ljava/util/List;
+	public static fun getMeta (Lmisk/mcp/McpResourceTemplate;)Lkotlinx/serialization/json/JsonObject;
 	public static fun getMimeType (Lmisk/mcp/McpResourceTemplate;)Ljava/lang/String;
 	public static fun getTitle (Lmisk/mcp/McpResourceTemplate;)Ljava/lang/String;
 }
@@ -3742,6 +3750,7 @@ public final class misk/mcp/testing/resources/UserProfileResource : misk/mcp/Mcp
 	public fun <init> ()V
 	public fun getDescription ()Ljava/lang/String;
 	public fun getIcons ()Ljava/util/List;
+	public fun getMeta ()Lkotlinx/serialization/json/JsonObject;
 	public fun getMimeType ()Ljava/lang/String;
 	public fun getName ()Ljava/lang/String;
 	public fun getTitle ()Ljava/lang/String;
@@ -3753,6 +3762,7 @@ public final class misk/mcp/testing/resources/WebSearchResource : misk/mcp/McpRe
 	public fun <init> ()V
 	public fun getDescription ()Ljava/lang/String;
 	public fun getIcons ()Ljava/util/List;
+	public fun getMeta ()Lkotlinx/serialization/json/JsonObject;
 	public fun getMimeType ()Ljava/lang/String;
 	public fun getName ()Ljava/lang/String;
 	public fun getTitle ()Ljava/lang/String;
