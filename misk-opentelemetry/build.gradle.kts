@@ -23,6 +23,7 @@ dependencies {
   implementation(libs.openTelemetrySdkMetrics)
   implementation(libs.openTelemetrySdkTrace)
   implementation(project(":misk-logging"))
+  implementation(project(":misk-service"))
 
   runtimeOnly(libs.openTelemetryExporterOtlp)
 

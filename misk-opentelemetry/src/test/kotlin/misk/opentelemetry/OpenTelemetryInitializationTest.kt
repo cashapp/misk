@@ -133,6 +133,20 @@ class OpenTelemetryInitializationTest {
   }
 
   @Test
+  fun `under MiskApplication the wait ends when the web and health servers stop`() {
+    val listener = RunningApplicationListener()
+    listener.healthy()
+    listener.applicationStarted()
+
+    // The services have stopped, but MiskApplication still stops Jetty and the health server afterwards.
+    listener.stopped()
+    assertThat(RunningApplications.awaitStopped(Duration.ofMillis(50))).isFalse()
+
+    listener.applicationStopped()
+    assertThat(RunningApplications.awaitStopped(Duration.ZERO)).isTrue()
+  }
+
+  @Test
   fun `OTLP gRPC exporter logger class is present`() {
     val exporterClass = Class.forName(OTLP_GRPC_EXPORTER_LOGGER, false, javaClass.classLoader)
 
