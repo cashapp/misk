@@ -35,7 +35,8 @@ import org.eclipse.jetty.util.thread.Scheduler
  * This is a port of Jetty 11's `org.eclipse.jetty.unixsocket.server.UnixSocketConnector`. The selector wiring is
  * unchanged; [JnrUnixSocketEndPoint] carries the Jetty 12 adaptation.
  */
-internal class JnrUnixSocketConnector(
+class JnrUnixSocketConnector
+internal constructor(
   server: Server,
   executor: Executor?,
   scheduler: Scheduler?,
