@@ -18,7 +18,6 @@ dependencies {
   implementation(libs.jettyJmx)
   implementation(libs.jettyServer)
   implementation(libs.jettyUds)
-  implementation(libs.jettyUnixSocket)
   implementation(libs.jettyUtil)
   implementation(libs.openTelemetryInstrumentationApi)
   implementation(libs.openTelemetryJmx)
