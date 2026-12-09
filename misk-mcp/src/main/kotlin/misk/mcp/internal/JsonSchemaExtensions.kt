@@ -154,9 +154,12 @@ private fun SerialDescriptor.generateJsonSchemaInternal(
       StructureKind.CLASS,
       StructureKind.OBJECT -> {
         val properties = mutableMapOf<String, JsonObject>()
-        val required = mutableListOf<String>()
+        val required = mutableSetOf<String>()
 
-        label?.let { properties["type"] = buildLabelProperty(it)["type"] as JsonObject }
+        label?.let {
+          properties["type"] = buildLabelProperty(it)["type"] as JsonObject
+          required.add("type")
+        }
 
         elementDescriptors.forEachIndexed { index, paramDescriptor ->
           val name = getElementName(index)

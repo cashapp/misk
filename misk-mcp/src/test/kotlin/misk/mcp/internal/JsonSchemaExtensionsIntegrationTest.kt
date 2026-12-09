@@ -5,9 +5,13 @@ package misk.mcp.internal
 import com.networknt.schema.InputFormat
 import com.networknt.schema.SchemaRegistry
 import com.networknt.schema.SpecificationVersion
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.test.fail
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -102,6 +106,22 @@ class JsonSchemaExtensionsIntegrationTest {
         }
       )
     }
+  }
+
+  @Test
+  fun `schema and decoder both require the type discriminator`() {
+    val fruitSchema = SCHEMA_REGISTRY.getSchema(McpJson.encodeToString(generateJsonSchema<SampleData.Fruit>()))
+    val labeledFruit = """{"type":"banana","length":7,"ripeness":"Ripe"}"""
+    val unlabeledFruit = """{"length":7,"ripeness":"Ripe"}"""
+
+    assertEquals(emptyList(), fruitSchema.validate(labeledFruit, InputFormat.JSON))
+    assertEquals(
+      SampleData.Banana(length = 7, ripeness = "Ripe"),
+      McpJson.decodeFromString<SampleData.Fruit>(labeledFruit),
+    )
+
+    assertFailsWith<SerializationException> { McpJson.decodeFromString<SampleData.Fruit>(unlabeledFruit) }
+    assertTrue(fruitSchema.validate(unlabeledFruit, InputFormat.JSON).isNotEmpty())
   }
 
   companion object {
