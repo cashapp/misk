@@ -364,6 +364,12 @@ mcp:
       list_changed: false
     tools:
       list_changed: false
+    icons:
+      - src: "https://example.com/icon.png"
+        mime_type: "image/png"
+        sizes:
+          - "48x48"
+        theme: "light"
 ```
 
 **Note**: Currently, only a single server configuration is supported. The configuration must contain exactly one server entry.
@@ -373,6 +379,7 @@ mcp:
 - **version**: Server version reported to clients (semantic versioning recommended)
 - **resources.subscribe**: Enable resource update notifications (default: false)
 - **list_changed**: Whether dynamic registration is supported (default: false, not currently implemented)
+- **icons**: Optional list of icons identifying the server (`src` required; `mime_type`, `sizes`, and `theme` (`"light"` or `"dark"`) optional)
 
 ## WebAction Scoping Best Practices
 

@@ -14,6 +14,7 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.withContext
 import misk.annotation.ExperimentalMiskApi
 import misk.mcp.config.McpServerConfig
+import misk.mcp.config.asIcon
 import misk.mcp.config.asPrompts
 import misk.mcp.config.asResources
 import misk.mcp.config.asTools
@@ -109,7 +110,11 @@ internal constructor(
   private val mcpMetrics: McpMetrics,
 ) :
   Server(
-    Implementation(name = name, version = version),
+    Implementation(
+      name = name,
+      version = version,
+      icons = config.icons.map { it.asIcon() }.ifEmpty { null },
+    ),
     ServerOptions(
       capabilities =
         ServerCapabilities(
