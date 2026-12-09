@@ -24,11 +24,13 @@ import jakarta.inject.Inject
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonObject
 import misk.MiskTestingServiceModule
 import misk.annotation.ExperimentalMiskApi
 import misk.inject.KAbstractModule
@@ -73,7 +75,10 @@ import misk.web.actions.WebAction
 import misk.web.actions.WebSocket
 import misk.web.jetty.JettyService
 import misk.web.sse.ServerSentEvent
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 
@@ -99,6 +104,23 @@ internal abstract class McpServerActionTest {
     fun setUp() = runBlocking {
       mcpClient =
         OkHttpClient().asMcpStreamableHttpClient(jettyService.httpServerUrl, "/mcp", supportsElicitation = true)
+    }
+
+    @Test
+    fun `test raw initialize response omits icons key when unconfigured`() {
+      val initializeBody =
+        """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}"""
+      val request =
+        Request.Builder()
+          .url(jettyService.httpServerUrl.resolve("/mcp")!!)
+          .header("Accept", "application/json, text/event-stream")
+          .post(initializeBody.toRequestBody("application/json".toMediaType()))
+          .build()
+      val sse = OkHttpClient().newCall(request).execute().use { it.body.string() }
+      val data = sse.lineSequence().single { it.startsWith("data:") }.removePrefix("data:").trim()
+      val serverInfo =
+        McpJson.parseToJsonElement(data).jsonObject.getValue("result").jsonObject.getValue("serverInfo").jsonObject
+      assertFalse("icons" in serverInfo.keys)
     }
   }
 

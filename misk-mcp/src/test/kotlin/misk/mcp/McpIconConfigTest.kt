@@ -3,7 +3,6 @@
 package misk.mcp
 
 import io.modelcontextprotocol.kotlin.sdk.types.Icon
-import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -19,10 +18,6 @@ internal class McpIconConfigTest {
     val minimal = McpIconConfig(src = "https://example.com/icon.png")
     assertEquals(expected = Icon(src = "https://example.com/icon.png"), actual = minimal.asIcon())
     assertEquals(expected = setOf("src"), actual = McpJson.encodeToJsonElement(minimal.asIcon()).jsonObject.keys)
-    assertEquals(
-      expected = setOf("name", "version"),
-      actual = McpJson.encodeToJsonElement(Implementation(name = "test", version = "1.0.0")).jsonObject.keys,
-    )
 
     val full =
       McpIconConfig(
