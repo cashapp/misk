@@ -25,6 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.runBlocking
@@ -185,6 +186,14 @@ internal abstract class McpServerActionTest {
     }
 
   lateinit var mcpClient: Client
+
+  @Test
+  fun `test serverVersion omits icons when unconfigured`() = runBlocking {
+    val serverVersion = assertNotNull(mcpClient.serverVersion)
+    assertEquals(expected = SERVER_NAME, actual = serverVersion.name)
+    assertEquals(expected = "1.0.0", actual = serverVersion.version)
+    assertNull(serverVersion.icons)
+  }
 
   @Test
   fun `test ListTools`() = runBlocking {
