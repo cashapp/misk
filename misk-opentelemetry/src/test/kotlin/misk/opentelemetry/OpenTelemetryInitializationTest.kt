@@ -122,6 +122,36 @@ class OpenTelemetryInitializationTest {
   }
 
   @Test
+  fun `application exporter customizers see the configured exporter before tracking wraps it`() {
+    // Only the process SDK's builder is built, so no global state changes. Customizers that check the exporter's type,
+    // such as one that rebuilds an OTLP exporter with a retry policy, would silently skip a tracking wrapper.
+    val seen = mutableListOf<MetricExporter>()
+    val configuredSdk =
+      processSdkBuilder(
+          serviceName = "customizer-order-test",
+          customize = { builder ->
+            builder
+              .addPropertiesSupplier {
+                mapOf(
+                  "otel.metrics.exporter" to "otlp",
+                  "otel.traces.exporter" to "none",
+                  "otel.logs.exporter" to "none",
+                )
+              }
+              .addMetricExporterCustomizer { exporter, _ -> exporter.also { seen += it } }
+          },
+          inFlightExports = InFlightMetricExports(),
+        )
+        .build()
+
+    try {
+      assertThat(seen).singleElement().isInstanceOf(OtlpGrpcMetricExporter::class.java)
+    } finally {
+      configuredSdk.openTelemetrySdk.close()
+    }
+  }
+
+  @Test
   fun `running application wait ends when the application stops or times out`() {
     val listener = RunningApplicationListener()
     listener.healthy()
