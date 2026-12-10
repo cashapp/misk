@@ -20,7 +20,6 @@ dependencies {
   api(libs.okHttpMockWebServer3)
   api(libs.okio)
   api(libs.openTracingMock)
-  api(libs.servletApi)
   api(libs.logbackClassic)
   api(project(":misk"))
   api(project(":misk-actions"))

@@ -5,8 +5,6 @@ import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.metrics.SdkMeterProvider
 import io.opentelemetry.sdk.metrics.data.MetricData
 import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader
-import jakarta.servlet.http.HttpServletRequest
-import jakarta.servlet.http.HttpServletResponse
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import okhttp3.OkHttpClient
@@ -19,16 +17,19 @@ import org.eclipse.jetty.alpn.server.ALPNServerConnectionFactory
 import org.eclipse.jetty.http2.server.HTTP2CServerConnectionFactory
 import org.eclipse.jetty.http2.server.HTTP2ServerConnectionFactory
 import org.eclipse.jetty.io.Connection
+import org.eclipse.jetty.io.Content
 import org.eclipse.jetty.io.ssl.SslConnection
+import org.eclipse.jetty.server.Handler
 import org.eclipse.jetty.server.HttpConfiguration
 import org.eclipse.jetty.server.HttpConnectionFactory
 import org.eclipse.jetty.server.Request as JettyRequest
+import org.eclipse.jetty.server.Response as JettyResponse
 import org.eclipse.jetty.server.SecureRequestCustomizer
 import org.eclipse.jetty.server.Server
 import org.eclipse.jetty.server.ServerConnector
 import org.eclipse.jetty.server.SslConnectionFactory
-import org.eclipse.jetty.server.handler.AbstractHandler
 import org.eclipse.jetty.server.handler.StatisticsHandler
+import org.eclipse.jetty.util.Callback
 import org.eclipse.jetty.util.ssl.SslContextFactory
 import org.junit.jupiter.api.Test
 
@@ -132,16 +133,11 @@ class OtelJettyConnectionLayersTest {
     }
   }
 
-  private class OkHandler : AbstractHandler() {
-    override fun handle(
-      target: String,
-      baseRequest: JettyRequest,
-      request: HttpServletRequest,
-      response: HttpServletResponse,
-    ) {
+  private class OkHandler : Handler.Abstract() {
+    override fun handle(request: JettyRequest, response: JettyResponse, callback: Callback): Boolean {
       response.status = 200
-      response.writer.write("ok")
-      baseRequest.isHandled = true
+      Content.Sink.write(response, true, "ok", callback)
+      return true
     }
   }
 
