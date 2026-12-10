@@ -260,6 +260,7 @@ class GracefulShutdownInterceptorTest {
     // In flight request should 200, the incoming request should have 503'd
     assertThat(inFlightResult.code).isEqualTo(200)
     assertThat(notInFlightResult.code).isEqualTo(503)
+    assertThat(notInFlightResult.contentType).isNull()
     miskApplication.awaitTerminated()
     assertThat(miskApplication.awaitTerminated(10, TimeUnit.SECONDS)).isTrue()
   }
@@ -589,6 +590,7 @@ class GracefulShutdownInterceptorTest {
   private data class CallResult(
     var response: String? = null,
     var code: Int? = null,
+    var contentType: String? = null,
     var ex: IOException? = null,
     var callCompleteLatch: CountDownLatch,
   )
@@ -611,6 +613,7 @@ class GracefulShutdownInterceptorTest {
           override fun onResponse(call: Call, response: Response) {
             callResult.response = response.body.toString()
             callResult.code = response.code
+            callResult.contentType = response.header("Content-Type")
             response.close()
 
             logger.info { "call succeeded: $callResult" }

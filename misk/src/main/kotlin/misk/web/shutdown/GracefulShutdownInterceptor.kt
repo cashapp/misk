@@ -36,7 +36,6 @@ constructor(private val webConfig: WebConfig, private val gracefulShutdownServic
 
           chain.httpCall.statusCode = rejectionStatusCode
           chain.httpCall.takeResponseBody()?.use { sink ->
-            chain.httpCall.setResponseHeader("Content-Type", "application/json;charset=utf-8")
             chain.httpCall.setResponseHeader("Content-Length", "0")
             sink.writeUtf8("")
           }
