@@ -7,6 +7,73 @@ The Changelog consequently will not be updated regularly since releases only inc
 
 Major and breaking changes will still be documented in the Changelog.
 
+misk-mcp serves MCP natively
+===
+
+misk-mcp no longer depends on the Kotlin MCP SDK (`io.modelcontextprotocol:kotlin-sdk`). It implements MCP 2026-07-28,
+and still serves clients of the 2024-11-05 to 2025-11-25 versions on the same endpoint. See the
+[misk-mcp README](misk-mcp/README.md).
+
+Most code migrates by rewriting imports: the SDK's types are now in `misk.mcp.protocol`, with the same names and
+constructor parameters. `misk-mcp/scripts/migrate-from-kotlin-sdk.sh <source dir>...` rewrites them and lists what is
+left:
+
+- `io.modelcontextprotocol.kotlin.sdk.types.` → `misk.mcp.protocol.`
+- `Method.Defined.ToolsCall.value` → `McpMethod.TOOLS_CALL`, and so on
+- `DoubleSchema` → `NumberSchema`
+
+Breaking changes:
+
+- Streamable HTTP is the only transport, with no sessions. `@McpWebSocket`, `withWebSocket`, `@McpGet`, `@McpDelete`,
+  `withResponseChannel`, `McpSessionHandler`, `McpSessionHandlerModule`, `McpSessionId` and `SESSION_ID_HEADER` are
+  gone. Delete your `@McpGet`, `@McpDelete` and WebSocket actions and keep the `@McpPost` one. `GET` and `DELETE` to
+  `/mcp` get 405.
+- `MiskMcpServer` no longer extends the SDK's `Server`, and `withSseChannel` runs its block on an `McpStream` instead of
+  a `ServerSession`. `@McpPost` actions that call `handleMessage(message)` compile unchanged after the import rewrite.
+  An action that answers some requests itself, such as with an error, writes the response with `McpStream.send`.
+- `currentServerSession`, `currentClientConnection` and `createTypedElicitation` are gone. To ask for input, return
+  `inputRequired { ... }` from the handler, and read the answer with `inputResponse` when the client retries. This
+  works only for MCP 2026-07-28 clients. `inputResponse` returns an `ElicitResponse`: `Accepted(content)`, `Declined`
+  or `Cancelled`. The script flags these calls.
+- `McpPrompt.handler` returns a `PromptResponse`, and `McpResource.handler` and `McpResourceTemplate.handler` return a
+  `ResourceResponse`, so that they can return `inputRequired`'s result. Implementations that return `GetPromptResult`
+  or `ReadResourceResult` still compile. Code that calls `handler` through the interface casts the result.
+- `McpTool.toCallToolResult` is gone. The server converts a `ToolResult` itself. A test that used it to see the wire
+  result calls `tool.callForTest(input)` from misk-mcp's test fixtures instead.
+- `asMcpStreamableHttpClient` is gone. Use `McpTestClient` from misk-mcp's test fixtures. It has no `close()`, so drop
+  the `try`/`finally` that closed the SDK client. Read the server's name and version with `serverInfo()`.
+- `CallToolResult.structuredContent` is a `JsonElement?`, since the spec allows any JSON value. Code that reads it as an
+  object needs `.jsonObject`. The script flags the reads it can find, and the compiler reports the rest as type
+  mismatches.
+- `MetaAwareMcpTool`, `MetaAwareStructuredMcpTool` and `MetaAwareTool` are gone. Extend `McpTool` or
+  `StructuredMcpTool`, override `handle(input)`, and read the request's `_meta` with `requestMeta()`. A unit test that
+  passed `_meta` to `handle` wraps the call in `withRequestMeta(meta) { ... }` instead. The script flags these uses.
+- A `StructuredMcpTool` must return its output type unless the result is an error, because the spec requires
+  structured results from a tool with an output schema. A content-only `ToolResult(TextContent(...))` without
+  `isError = true` used to succeed and now becomes an error result, `Error executing tool <name>: ...`.
+- `ToolResult(output)` in a `StructuredMcpTool` now encodes the output when it is built, not when the server sends it.
+  A unit test that calls `handle` directly now fails on an output type with no serializer, such as `Any`, or one that
+  does not encode to a JSON object.
+- Each `MiskMcpServer` is built once, at startup, with one instance of each tool, resource, prompt and completion
+  provider. It used to be rebuilt, with new instances, whenever a web action was created, often once per request. A
+  handler that kept per-request state in its own fields must keep it in an `ActionScoped` value or a local instead.
+  Startup now fails for a server that misk-mcp rejects, such as one with two completion providers for the same prompt.
+- The server no longer supports sampling, roots or logging.
+- An exception from a prompt or resource handler ends the request with `-32603` and the message `Internal error`. The
+  exception's own message, which kotlin-sdk sent to the client, now goes only to the server log. Tool error results
+  still include it, as before.
+- Requests that break the Streamable HTTP rules get an HTTP error status: 400 for mismatched headers or unsupported
+  protocol versions, 403 for an `Origin` outside the new `allowed_origins` config, and 404 when a 2026-07-28 client
+  calls an unknown method.
+- Unknown tools, unknown prompts and missing prompt arguments are `-32602` errors. A call to an unknown tool used to
+  return a tool result with `isError` set, so tests and clients that call a tool to check that it exists now get an
+  error instead.
+- The `list_changed`, `subscribe` and `enforce_strict_capabilities` config fields are deprecated and ignored.
+
+New: titles and icons for the server, tools, prompts and resources; `reportProgress`; `requestMeta`, with
+`withRequestMeta` for unit tests; completion through `McpCompletionProvider`; and multi round-trip requests
+(`inputRequired`), whose state is signed with the misk-crypto MAC key named by `request_state_key`.
+
 Virtual-thread request limits
 ===
 
