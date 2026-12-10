@@ -16,20 +16,17 @@ import misk.annotation.ExperimentalMiskApi
 import misk.inject.KAbstractModule
 import misk.mcp.action.McpPost
 import misk.mcp.action.McpStreamManager
-import misk.mcp.action.McpWebSocket
 import misk.mcp.action.handleMessage
 import misk.mcp.config.McpConfig
 import misk.mcp.config.McpIconConfig
 import misk.mcp.config.McpServerConfig
 import misk.mcp.testing.asMcpStreamableHttpClient
-import misk.mcp.testing.asMcpWebSocketClient
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
 import misk.web.RequestBody
 import misk.web.WebActionModule
 import misk.web.WebServerTestingModule
 import misk.web.actions.WebAction
-import misk.web.actions.WebSocket
 import misk.web.jetty.JettyService
 import misk.web.sse.ServerSentEvent
 import okhttp3.OkHttpClient
@@ -39,8 +36,6 @@ internal class McpServerIconTestAction @Inject constructor(private val mcpStream
   suspend fun mcpPost(@RequestBody message: JSONRPCMessage, sendChannel: SendChannel<ServerSentEvent>) {
     mcpStreamManager.withSseChannel(sendChannel) { handleMessage(message) }
   }
-
-  @McpWebSocket fun handleWebSocket(webSocket: WebSocket) = mcpStreamManager.withWebSocket(webSocket)
 }
 
 @MiskTest(startService = true)
@@ -63,16 +58,6 @@ internal class McpServerIconTest {
   @Test
   fun `streamable http initialize returns configured server icons`() = runBlocking {
     val mcpClient = okHttpClient.asMcpStreamableHttpClient(jettyService.httpServerUrl, "/mcp")
-    try {
-      assertEquals(expected = EXPECTED_SERVER_INFO, actual = mcpClient.serverVersion)
-    } finally {
-      mcpClient.close()
-    }
-  }
-
-  @Test
-  fun `websocket initialize returns configured server icons`() = runBlocking {
-    val mcpClient = okHttpClient.asMcpWebSocketClient(jettyService.httpServerUrl, "/mcp")
     try {
       assertEquals(expected = EXPECTED_SERVER_INFO, actual = mcpClient.serverVersion)
     } finally {
