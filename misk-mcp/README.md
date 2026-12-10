@@ -187,6 +187,17 @@ override suspend fun handle(input: AuditInput): ToolResult {
 }
 ```
 
+### Client extensions
+
+A handler that needs a client extension, such as MCP Apps, checks for it with `requireClientExtension(id)`. It returns
+the settings the client declared for the extension. When the client didn't declare it, the request fails with a
+`-32021` error that names the extension, so the client knows what it is missing. Only 2026-07-28 clients declare
+extensions on each request, so the check always fails for older clients.
+
+```kotlin
+val settings = requireClientExtension("io.modelcontextprotocol/ui")
+```
+
 ## Resources
 
 Resources give the model data. Implement `McpResource`:
@@ -236,6 +247,9 @@ class UserProfileResource @Inject constructor(
 ```
 
 Reading an unknown resource is a `-32602` error, or `-32002` for legacy clients.
+
+Override `meta` on a resource or resource template to set the `_meta` of its entry in `resources/list` or
+`resources/templates/list`.
 
 Use consistent URI schemes, such as `schema://`, `docs://`, `config://`, `data://` and `file://`. See
 [Common URI schemes](https://modelcontextprotocol.io/specification/2026-07-28/server/resources#common-uri-schemes).
@@ -435,8 +449,9 @@ the message `Internal error`. The exception goes to the server log, not to the c
 
 misk-mcp's own helpers follow the same rule. They return results for what a handler decides on, such as
 `inputResponse`'s `ElicitResponse`, and throw `McpException` only to end the request, as when the client lacks a
-capability that `inputRequired` needs. Programming and configuration mistakes, such as calling `inputRequired` from a
-completion provider, throw `IllegalStateException` or `IllegalArgumentException` and end the request with `-32603`.
+capability that `inputRequired` or `requireClientExtension` needs. Programming and configuration mistakes, such as
+calling `inputRequired` from a completion provider, throw `IllegalStateException` or `IllegalArgumentException` and end
+the request with `-32603`.
 
 Before any handler runs, the server checks each request against the Streamable HTTP rules. It rejects a request with a
 JSON-RPC error and an HTTP error status:

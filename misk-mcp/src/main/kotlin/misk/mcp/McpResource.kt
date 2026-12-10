@@ -1,5 +1,6 @@
 package misk.mcp
 
+import kotlinx.serialization.json.JsonObject
 import misk.annotation.ExperimentalMiskApi
 import misk.mcp.protocol.Icon
 import misk.mcp.protocol.ReadResourceRequest
@@ -115,6 +116,10 @@ interface McpResource {
   /** Icons a client may show for this resource. */
   val icons: List<Icon>
     get() = emptyList()
+
+  /** The `_meta` of this resource's entry in `resources/list`. */
+  val meta: JsonObject?
+    get() = null
 
   /**
    * MIME type indicating the format of the resource content.

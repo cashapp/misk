@@ -17,6 +17,7 @@ import misk.inject.setOfType
 import misk.inject.toKey
 import misk.mcp.action.McpStreamManager
 import misk.mcp.config.McpConfig
+import misk.mcp.internal.McpExtension
 import misk.mcp.internal.McpJsonRpcMessageAdapter
 import misk.mcp.internal.RequestStateCodec
 import misk.mcp.protocol.JSONRPCMessage
@@ -135,6 +136,7 @@ private constructor(
     newMultibinder<McpResourceTemplate>(qualifier)
     newMultibinder<McpTool<*>>(qualifier)
     newMultibinder<McpCompletionProvider>(qualifier)
+    newMultibinder<McpExtension>(qualifier)
 
     val serverConfig =
       config[name]
@@ -146,6 +148,7 @@ private constructor(
     val resourceTemplatesProvider = binder().getProvider(setOfType<McpResourceTemplate>().toKey(qualifier))
     val toolsProvider = binder().getProvider(setOfType<McpTool<*>>().toKey(qualifier))
     val completionProvidersProvider = binder().getProvider(setOfType<McpCompletionProvider>().toKey(qualifier))
+    val extensionsProvider = binder().getProvider(setOfType<McpExtension>().toKey(qualifier))
 
     val mcpMetricsProvider = binder().getProvider(McpMetrics::class.java)
 
@@ -179,6 +182,7 @@ private constructor(
             instructionsProvider = instructionsProvider,
             mcpMetrics = mcpMetricsProvider.get(),
             requestStateCodec = requestStateCodecProvider?.get(),
+            extensions = extensionsProvider.get().toSet(),
           )
         }
       )
