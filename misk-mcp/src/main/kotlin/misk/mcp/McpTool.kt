@@ -16,7 +16,7 @@ import misk.mcp.protocol.CallToolRequest
 import misk.mcp.protocol.CallToolResult
 import misk.mcp.protocol.ContentBlock
 import misk.mcp.protocol.EmptyJsonObject
-import misk.mcp.protocol.RequestMeta
+import misk.mcp.protocol.Icon
 import misk.mcp.protocol.TextContent
 import misk.mcp.protocol.ToolSchema
 
@@ -154,6 +154,9 @@ abstract class McpTool<I : Any> {
   open val title: String
     get() = name
 
+  /** Icons a client may show for this tool. */
+  open val icons: List<Icon> = emptyList()
+
   /**
    * Hint indicating whether this tool performs read-only operations.
    *
@@ -230,16 +233,7 @@ abstract class McpTool<I : Any> {
           )
           .toCallToolResult()
       }
-    // Tools opt into receiving request._meta by mixing in MetaAwareTool (typically via the
-    // MetaAwareMcpTool / MetaAwareStructuredMcpTool bridge classes). Plain subclasses pay no
-    // cost — the unchecked cast is safe because the capability interface is parameterized in I/R.
-    val result =
-      if (this is MetaAwareTool<*, *>) {
-        @Suppress("UNCHECKED_CAST") (this as MetaAwareTool<I, ToolResult>).handle(parsedInput, request.meta)
-      } else {
-        handle(parsedInput)
-      }
-    return result.toCallToolResult()
+    return handle(parsedInput).toCallToolResult()
   }
 
   sealed interface ToolResult {
@@ -303,10 +297,7 @@ abstract class McpTool<I : Any> {
   /**
    * Handles a tool invocation with the typed [input].
    *
-   * Subclasses must override this method to implement tool behavior. Tools that need access to the request's
-   * [RequestMeta] (e.g. progress tokens, related task metadata) should extend the [MetaAwareMcpTool] (or
-   * [MetaAwareStructuredMcpTool] for structured outputs) abstract bridge class instead — the bridge implements
-   * [MetaAwareTool] and the framework dispatches through the meta-aware overload when present.
+   * Subclasses must override this method to implement tool behavior. Read the request's `_meta` with [requestMeta].
    *
    * Return a result with `isError = true` for a failure the model should see. Throw [misk.mcp.protocol.McpException] to
    * end the request with a JSON-RPC error instead. Any other exception becomes an `isError` result.
