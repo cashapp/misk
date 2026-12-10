@@ -45,7 +45,10 @@ open class WebActionException(
    */
   val details: List<AnyMessage> = listOf(),
 ) : RuntimeException(message, cause) {
+  /** True if [code] is a 4xx HTTP status. [grpcStatus] does not affect this classification. */
   val isClientError = code in (400..499)
+
+  /** True if [code] is a 5xx HTTP status. [grpcStatus] does not affect this classification. */
   val isServerError = code in (500..599)
 
   constructor(code: Int, message: String, cause: Throwable? = null) : this(code, message, message, cause)
