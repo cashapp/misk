@@ -180,7 +180,7 @@ constructor(
       bind(keyOf<PingDatabaseService>(qualifier))
         .toProvider { PingDatabaseService(config, deploymentProvider.get()) }
         .asSingleton()
-      install(ServiceModule<PingDatabaseService>(qualifier))
+      install(ServiceModule<PingDatabaseService>(qualifier).dependsOn<StartDatabaseService>(this.qualifier))
     }
 
     // Bind DataSourceService.
