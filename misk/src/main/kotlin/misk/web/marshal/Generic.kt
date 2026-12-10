@@ -5,10 +5,12 @@ import kotlin.reflect.KParameter
 import kotlin.reflect.KType
 import kotlin.reflect.jvm.javaType
 import misk.inject.typeLiteral
+import misk.web.HttpCall
 import misk.web.ResponseBody
 import misk.web.marshal.Marshaller.Companion.actualResponseType
 import okhttp3.Headers
 import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okio.BufferedSink
 import okio.BufferedSource
 import okio.ByteString
@@ -22,7 +24,10 @@ object GenericUnmarshallers {
   private val GENERIC_REQUEST_TYPES = setOf(String::class.java, BufferedSource::class.java, ByteString::class.java)
 
   private object ToString : Unmarshaller {
-    override fun unmarshal(requestHeaders: Headers, source: BufferedSource): Any? = source.readUtf8()
+    override fun unmarshal(requestHeaders: Headers, source: BufferedSource): Any? {
+      val charset = requestHeaders["Content-Type"]?.toMediaTypeOrNull()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+      return source.readString(charset)
+    }
   }
 
   private object ToBufferedSource : Unmarshaller {
@@ -62,10 +67,18 @@ object GenericMarshallers {
   private class FromString(private val contentType: MediaType?) : Marshaller<String> {
     override fun contentType(): MediaType? = contentType
 
-    override fun responseBody(o: String) =
+    override fun responseBody(o: String) = responseBody(o, contentType)
+
+    override fun responseBody(o: String, httpCall: HttpCall): ResponseBody {
+      val effectiveContentType = httpCall.responseHeaders["Content-Type"]?.toMediaTypeOrNull() ?: contentType
+      return responseBody(o, effectiveContentType)
+    }
+
+    private fun responseBody(o: String, mediaType: MediaType?) =
       object : ResponseBody {
         override fun writeTo(sink: BufferedSink) {
-          sink.writeString(o, Charsets.UTF_8)
+          val charset = mediaType?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
+          sink.writeString(o, charset)
         }
       }
   }
