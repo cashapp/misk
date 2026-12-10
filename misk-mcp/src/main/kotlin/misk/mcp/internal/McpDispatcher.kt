@@ -38,6 +38,7 @@ import misk.mcp.protocol.GetPromptResult
 import misk.mcp.protocol.Implementation
 import misk.mcp.protocol.InitializeRequestParams
 import misk.mcp.protocol.InitializeResult
+import misk.mcp.protocol.InputRequiredResult
 import misk.mcp.protocol.JSONRPCError
 import misk.mcp.protocol.JSONRPCMessage
 import misk.mcp.protocol.JSONRPCRequest
@@ -52,15 +53,18 @@ import misk.mcp.protocol.McpHeaders
 import misk.mcp.protocol.McpMetaKeys
 import misk.mcp.protocol.McpMethod
 import misk.mcp.protocol.PromptReference
+import misk.mcp.protocol.PromptResponse
 import misk.mcp.protocol.RPCError
 import misk.mcp.protocol.ReadResourceRequest
 import misk.mcp.protocol.ReadResourceRequestParams
 import misk.mcp.protocol.ReadResourceResult
 import misk.mcp.protocol.RequestMeta
+import misk.mcp.protocol.ResourceResponse
 import misk.mcp.protocol.ResourceTemplateReference
 import misk.mcp.protocol.SUPPORTED_LEGACY_PROTOCOL_VERSIONS
 import misk.mcp.protocol.SUPPORTED_PROTOCOL_VERSIONS
 import misk.mcp.protocol.TextContent
+import misk.mcp.protocol.ToolResponse
 import okhttp3.Headers
 
 /**
@@ -70,6 +74,16 @@ internal enum class McpEra {
   Modern,
   Legacy,
 }
+
+/** The era of this request: modern when its `_meta` declares a protocol version, or for `server/discover`. */
+internal fun JSONRPCRequest.era(): McpEra =
+  when {
+    method == McpMethod.INITIALIZE -> McpEra.Legacy
+    meta()?.protocolVersion != null || method == McpMethod.SERVER_DISCOVER -> McpEra.Modern
+    else -> McpEra.Legacy
+  }
+
+internal fun JSONRPCRequest.meta(): RequestMeta? = (params?.get("_meta") as? JsonObject)?.let(::RequestMeta)
 
 /** A request refused before dispatch, and the HTTP status to send its error with. */
 internal class McpRejection(val status: Int, val error: JSONRPCError)
@@ -84,7 +98,7 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
    */
   fun validate(request: JSONRPCRequest, headers: Headers): McpRejection? {
     val meta = request.meta()
-    val era = eraOf(request, meta)
+    val era = request.era()
     val invalid = headerError(request, meta, era, headers) ?: if (era == McpEra.Modern) modernMetaError(meta) else null
     if (invalid != null) return McpRejection(HTTP_BAD_REQUEST, JSONRPCError(id = request.id, error = invalid))
     if (era == McpEra.Legacy || servesModernMethod(request.method)) return null
@@ -109,16 +123,14 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
     }
 
   private suspend fun dispatch(request: JSONRPCRequest): JsonObject =
-    when (eraOf(request, request.meta())) {
-      McpEra.Modern -> decorateModern(request.method, dispatchModern(request))
+    when (request.era()) {
+      McpEra.Modern -> {
+        // Refuse an untrusted echoed state before any handler runs, whether or not the handler reads it
+        val state = currentCoroutineContext()[McpRequestContext]?.requestState
+        if (state is RequestState.Invalid) throw invalidParams("requestState ${state.reason}")
+        decorateModern(request.method, dispatchModern(request))
+      }
       McpEra.Legacy -> dispatchLegacy(request)
-    }
-
-  private fun eraOf(request: JSONRPCRequest, meta: RequestMeta?): McpEra =
-    when {
-      request.method == McpMethod.INITIALIZE -> McpEra.Legacy
-      meta?.protocolVersion != null || request.method == McpMethod.SERVER_DISCOVER -> McpEra.Modern
-      else -> McpEra.Legacy
     }
 
   /**
@@ -239,17 +251,19 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
       McpMethod.TOOLS_LIST ->
         encode(ListToolsResult.serializer(), ListToolsResult(tools = server.tools.values.map { it.definition }))
       McpMethod.TOOLS_CALL ->
-        encode(
-          CallToolResult.serializer(),
-          callTool(CallToolRequest(decodeParams(request, CallToolRequestParams.serializer()))),
-        )
+        when (
+          val response = callTool(CallToolRequest(decodeParams(request, CallToolRequestParams.serializer())), era)
+        ) {
+          is CallToolResult -> encode(CallToolResult.serializer(), response)
+          is InputRequiredResult -> encodeInputRequired(response, era)
+        }
       McpMethod.PROMPTS_LIST ->
         encode(ListPromptsResult.serializer(), ListPromptsResult(prompts = server.prompts.values.map { it.definition }))
       McpMethod.PROMPTS_GET ->
-        encode(
-          GetPromptResult.serializer(),
-          getPrompt(GetPromptRequest(decodeParams(request, GetPromptRequestParams.serializer()))),
-        )
+        when (val response = getPrompt(GetPromptRequest(decodeParams(request, GetPromptRequestParams.serializer())))) {
+          is GetPromptResult -> encode(GetPromptResult.serializer(), response)
+          is InputRequiredResult -> encodeInputRequired(response, era)
+        }
       McpMethod.RESOURCES_LIST ->
         encode(
           ListResourcesResult.serializer(),
@@ -261,10 +275,13 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
           ListResourceTemplatesResult(resourceTemplates = server.resourceTemplates.map { it.definition }),
         )
       McpMethod.RESOURCES_READ ->
-        encode(
-          ReadResourceResult.serializer(),
-          readResource(ReadResourceRequest(decodeParams(request, ReadResourceRequestParams.serializer())), era),
-        )
+        when (
+          val response =
+            readResource(ReadResourceRequest(decodeParams(request, ReadResourceRequestParams.serializer())), era)
+        ) {
+          is ReadResourceResult -> encode(ReadResourceResult.serializer(), response)
+          is InputRequiredResult -> encodeInputRequired(response, era)
+        }
       McpMethod.COMPLETION_COMPLETE ->
         encode(
           CompleteResult.serializer(),
@@ -289,14 +306,14 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
     }
   }
 
-  private suspend fun callTool(request: CallToolRequest): CallToolResult {
+  private suspend fun callTool(request: CallToolRequest, era: McpEra): ToolResponse {
     val tool = server.tools[request.name]?.handler ?: throw invalidParams("Unknown tool: ${request.name}")
     val mark = TimeSource.Monotonic.markNow()
     var outcome = McpMetrics.ToolCallOutcome.Exception
     try {
-      return tool.handler(request).also { result ->
-        outcome = if (result.isError == true) McpMetrics.ToolCallOutcome.Error else McpMetrics.ToolCallOutcome.Success
-      }
+      val response = tool.handler(request).forEra(era)
+      outcome = response.outcome
+      return response
     } catch (e: McpException) {
       throw e
     } catch (e: Exception) {
@@ -314,7 +331,16 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
     }
   }
 
-  private suspend fun getPrompt(request: GetPromptRequest): GetPromptResult {
+  /** Only a 2026-07-28 client can answer an input request, so a legacy tool call gets an error result instead. */
+  private fun ToolResponse.forEra(era: McpEra): ToolResponse =
+    if (this is InputRequiredResult && era == McpEra.Legacy) CallToolResult.error(LEGACY_INPUT_REQUIRED) else this
+
+  private val ToolResponse.outcome: McpMetrics.ToolCallOutcome
+    get() =
+      if (this is CallToolResult && isError == true) McpMetrics.ToolCallOutcome.Error
+      else McpMetrics.ToolCallOutcome.Success
+
+  private suspend fun getPrompt(request: GetPromptRequest): PromptResponse {
     val prompt = server.prompts[request.name]?.handler ?: throw invalidParams("Unknown prompt: ${request.name}")
     val missing = prompt.arguments.filter { it.required == true && request.arguments?.get(it.name) == null }
     if (missing.isNotEmpty()) {
@@ -323,7 +349,7 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
     return prompt.handler(request)
   }
 
-  private suspend fun readResource(request: ReadResourceRequest, era: McpEra): ReadResourceResult {
+  private suspend fun readResource(request: ReadResourceRequest, era: McpEra): ResourceResponse {
     server.resources[request.uri]?.let {
       return it.handler.handler(request)
     }
@@ -343,6 +369,13 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
         )
     return template.handler.handler(request, match.variables)
   }
+
+  /** Only a 2026-07-28 client can answer an input request. See [forEra] for tool calls. */
+  private fun encodeInputRequired(result: InputRequiredResult, era: McpEra): JsonObject =
+    when (era) {
+      McpEra.Modern -> encode(InputRequiredResult.serializer(), result)
+      McpEra.Legacy -> throw McpException(RPCError.ErrorCode.MISSING_REQUIRED_CLIENT_CAPABILITY, LEGACY_INPUT_REQUIRED)
+    }
 
   private suspend fun complete(request: CompleteRequest): CompleteResult {
     val provider = server.completionProviders[request.ref.key]
@@ -369,7 +402,7 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
     val meta = (result["_meta"] as? JsonObject).orEmpty() + (McpMetaKeys.SERVER_INFO to encode(server.serverInfo))
     return buildJsonObject {
       result.forEach { (key, value) -> put(key, value) }
-      put("resultType", "complete")
+      if ("resultType" !in result) put("resultType", "complete")
       put("_meta", JsonObject(meta))
       if (method in CACHEABLE_METHODS) {
         put("ttlMs", 0)
@@ -393,8 +426,6 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
   private fun encode(value: Implementation): JsonElement =
     McpJson.encodeToJsonElement(Implementation.serializer(), value)
 
-  private fun JSONRPCRequest.meta(): RequestMeta? = (params?.get("_meta") as? JsonObject)?.let(::RequestMeta)
-
   private fun errorFor(request: JSONRPCRequest, e: McpException) =
     JSONRPCError(id = request.id, error = RPCError(e.code, e.message ?: "MCP error ${e.code}", e.data))
 
@@ -405,6 +436,9 @@ internal class McpDispatcher(private val server: MiskMcpServer) {
 
   companion object {
     private val logger = getLogger<McpDispatcher>()
+
+    private const val LEGACY_INPUT_REQUIRED =
+      "This request needs more input, which requires a client that supports MCP 2026-07-28"
 
     private const val BASE64_PREFIX = "=?base64?"
     private const val BASE64_SUFFIX = "?="
