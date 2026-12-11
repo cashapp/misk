@@ -1,0 +1,40 @@
+$dokka.format:gfm-v1
+$dokka.linkExtension:md
+$dokka.location:misk.opentelemetry.jetty////PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/index.md
+$dokka.location:misk.opentelemetry.jetty/JettyJmxMetrics///PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-jmx-metrics/index.md
+$dokka.location:misk.opentelemetry.jetty/JettyJmxMetrics/start/#io.opentelemetry.api.OpenTelemetry#javax.management.MBeanServer/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-jmx-metrics/start.md
+$dokka.location:misk.opentelemetry.jetty/JettyMetrics///PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-metrics/index.md
+$dokka.location:misk.opentelemetry.jetty/JettyMetrics/JettyMetrics/#io.opentelemetry.api.OpenTelemetry/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-metrics/-jetty-metrics.md
+$dokka.location:misk.opentelemetry.jetty/JettyMetrics/observeStatistics/#misk.opentelemetry.jetty.JettyStatistics/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-metrics/observe-statistics.md
+$dokka.location:misk.opentelemetry.jetty/JettyOpenTelemetryModule///PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-open-telemetry-module/index.md
+$dokka.location:misk.opentelemetry.jetty/JettyOpenTelemetryModule/JettyOpenTelemetryModule/#kotlin.Boolean#kotlin.collections.Set[kotlin.String]?#kotlin.Boolean/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-open-telemetry-module/-jetty-open-telemetry-module.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics///PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/index.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/dispatchTimeMaxSeconds/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/dispatch-time-max-seconds.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/dispatchTimeTotalSeconds/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/dispatch-time-total-seconds.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/dispatches/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/dispatches.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/dispatchesActive/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/dispatches-active.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/dispatchesActiveMax/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/dispatches-active-max.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/requestTimeMaxSeconds/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/request-time-max-seconds.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/requestTimeTotalSeconds/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/request-time-total-seconds.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/requests/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/requests.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/requestsActive/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/requests-active.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/requestsActiveMax/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/requests-active-max.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/responses/#kotlin.Int/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/responses.md
+$dokka.location:misk.opentelemetry.jetty/JettyStatistics/responsesBytes/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-jetty-statistics/responses-bytes.md
+$dokka.location:misk.opentelemetry.jetty/OpenTelemetryConnectionMetricsModule///PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-open-telemetry-connection-metrics-module/index.md
+$dokka.location:misk.opentelemetry.jetty/OpenTelemetryConnectionMetricsModule/OpenTelemetryConnectionMetricsModule/#kotlin.collections.Set[kotlin.String]?/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-open-telemetry-connection-metrics-module/-open-telemetry-connection-metrics-module.md
+$dokka.location:misk.opentelemetry.jetty/OpenTelemetryConnectionMetricsModule/equals/#kotlin.Any?/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-open-telemetry-connection-metrics-module/equals.md
+$dokka.location:misk.opentelemetry.jetty/OpenTelemetryConnectionMetricsModule/hashCode/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-open-telemetry-connection-metrics-module/hash-code.md
+$dokka.location:misk.opentelemetry.jetty/OpenTelemetryJettyMetricsModule///PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-open-telemetry-jetty-metrics-module/index.md
+$dokka.location:misk.opentelemetry.jetty/OpenTelemetryJettyMetricsModule/OpenTelemetryJettyMetricsModule/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-open-telemetry-jetty-metrics-module/-open-telemetry-jetty-metrics-module.md
+$dokka.location:misk.opentelemetry.jetty/ResetCarryingCounter///PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-reset-carrying-counter/index.md
+$dokka.location:misk.opentelemetry.jetty/ResetCarryingCounter/ResetCarryingCounter/#java.util.function.LongSupplier#java.util.function.LongSupplier/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-reset-carrying-counter/-reset-carrying-counter.md
+$dokka.location:misk.opentelemetry.jetty/ResetCarryingCounter/carry/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-reset-carrying-counter/carry.md
+$dokka.location:misk.opentelemetry.jetty/ResetCarryingCounter/extend/#java.util.function.DoubleSupplier/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-reset-carrying-counter/extend.md
+$dokka.location:misk.opentelemetry.jetty/WrappingIntCounter.Companion///PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-wrapping-int-counter/-companion/index.md
+$dokka.location:misk.opentelemetry.jetty/WrappingIntCounter.Companion/neverReset/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-wrapping-int-counter/-companion/never-reset.md
+$dokka.location:misk.opentelemetry.jetty/WrappingIntCounter///PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-wrapping-int-counter/index.md
+$dokka.location:misk.opentelemetry.jetty/WrappingIntCounter/WrappingIntCounter/#java.util.function.LongSupplier#java.util.function.LongSupplier/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-wrapping-int-counter/-wrapping-int-counter.md
+$dokka.location:misk.opentelemetry.jetty/WrappingIntCounter/carry/#/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-wrapping-int-counter/carry.md
+$dokka.location:misk.opentelemetry.jetty/WrappingIntCounter/extend/#java.util.function.IntSupplier/PointingToDeclaration/misk-opentelemetry-jetty/misk.opentelemetry.jetty/-wrapping-int-counter/extend.md
+misk.opentelemetry.jetty
