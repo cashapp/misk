@@ -4,6 +4,8 @@ import jakarta.inject.Inject
 import jakarta.servlet.http.HttpServletRequest
 import java.io.File
 import java.util.UUID
+import jnr.unixsocket.UnixSocketAddress
+import jnr.unixsocket.UnixSocketChannel
 import misk.MiskTestingServiceModule
 import misk.client.UnixDomainSocketFactory
 import misk.inject.KAbstractModule
@@ -54,6 +56,20 @@ class AbstractUnixSocketTest {
   @Test
   fun `reports an empty remote address`() {
     call(Protocol.HTTP_1_1, "/remote-addr").use { response -> assertThat(response.body.string()).isEqualTo("[]") }
+  }
+
+  /** A non-blocking connect that finds the accept queue full is refused rather than queued. */
+  @Test
+  fun `queues a burst of non-blocking connects`() {
+    val clients = List(40) { UnixSocketChannel.open() }
+    try {
+      for (client in clients) {
+        client.configureBlocking(false)
+        assertThat(client.connect(UnixSocketAddress(File(socketPath)))).isTrue()
+      }
+    } finally {
+      clients.forEach { it.close() }
+    }
   }
 
   private fun call(protocol: Protocol, path: String = "/socket"): Response =

@@ -97,7 +97,7 @@ internal constructor(
     val serverChannel = UnixServerSocketChannel.open()
     try {
       serverChannel.configureBlocking(false)
-      serverChannel.socket().bind(UnixSocketAddress(File(unixSocket)), 0)
+      serverChannel.socket().bind(UnixSocketAddress(File(unixSocket)), ACCEPT_QUEUE_SIZE)
     } catch (e: IOException) {
       serverChannel.close()
       throw IOException("Failed to bind unix socket ${displayName()}", e)
@@ -187,5 +187,12 @@ internal constructor(
 
   companion object {
     private val logger = getLogger<JnrUnixSocketConnector>()
+
+    /**
+     * jnr passes the backlog straight to listen(2), so 0 queues about one pending connection and refuses the rest of a
+     * burst of non-blocking connects, such as Envoy's. 50 is the backlog the JDK gives
+     * [org.eclipse.jetty.unixdomain.server.UnixDomainServerConnector] for file sockets.
+     */
+    private const val ACCEPT_QUEUE_SIZE = 50
   }
 }
