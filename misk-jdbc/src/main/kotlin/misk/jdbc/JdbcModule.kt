@@ -175,12 +175,16 @@ constructor(
 
     bind(keyOf<DataSourceConfig>(qualifier)).toInstance(config)
 
+    // In tests StartDatabaseService launches the database container and creates the database, so anything that
+    // connects must wait for it rather than race it.
+    val startDatabaseServiceKey = keyOf<StartDatabaseService>(this.qualifier)
+
     // Bind PingDatabaseService.
     if (installHealthCheck) {
       bind(keyOf<PingDatabaseService>(qualifier))
         .toProvider { PingDatabaseService(config, deploymentProvider.get()) }
         .asSingleton()
-      install(ServiceModule<PingDatabaseService>(qualifier))
+      install(ServiceModule<PingDatabaseService>(qualifier).dependsOn(startDatabaseServiceKey))
     }
 
     // Bind DataSourceService.
@@ -215,6 +219,7 @@ constructor(
     bind(keyOf<DataSourceConnector>(qualifier)).toProvider(dataSourceServiceProvider)
     install(
       ServiceModule<DataSourceService>(qualifier)
+        .dependsOn(startDatabaseServiceKey)
         .let { if (installHealthCheck) it.dependsOn<PingDatabaseService>(qualifier) else it }
         .enhancedBy<ReadyService>()
     )
