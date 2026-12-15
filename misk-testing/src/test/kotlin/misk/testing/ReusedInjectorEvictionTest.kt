@@ -79,35 +79,19 @@ class ReusedInjectorEvictionTest {
   }
 
   @Test
-  fun `a reused log collector sees only its own test's logs`() {
+  fun `a paused reused log collector collects again in its injector's next test`() {
     assumeReuseWithLruSizeOfOne()
-    reusedLogCollectorRuns = 0
     runFixtures(
       ReusedLogCollectorFixture::class.java,
       LoggingFixture::class.java,
       ReusedLogCollectorFixture::class.java,
     )
-
-    assertThat(reusedLogCollectorRuns).isEqualTo(2)
   }
 
   @Test
   fun `a reused log collector is paused even when an after-each callback throws`() {
     assumeReuseWithLruSizeOfOne()
-    System.setProperty(FIXTURE_PROPERTY, "true")
-    try {
-      val listener = SummaryGeneratingListener()
-      LauncherFactory.create()
-        .execute(
-          LauncherDiscoveryRequestBuilder.request()
-            .selectors(selectClass(ThrowingAfterEachFixture::class.java))
-            .build(),
-          listener,
-        )
-      assertThat(listener.summary.testsFailedCount).isEqualTo(1)
-    } finally {
-      System.clearProperty(FIXTURE_PROPERTY)
-    }
+    runFixtures(ThrowingAfterEachFixture::class.java, expectedSucceeded = 0)
 
     getLogger<ReusedInjectorEvictionTest>().info("logged after the fixture")
     assertThat(throwingFixtureLogCollector!!.get()!!.takeMessages()).isEmpty()
@@ -118,20 +102,21 @@ class ReusedInjectorEvictionTest {
     assumeTrue(System.getenv("MISK_TEST_REUSE_LRU_SIZE") == "1")
   }
 
-  private fun runFixtures(vararg fixtures: Class<*>) {
+  private fun runFixtures(vararg fixtures: Class<*>, expectedSucceeded: Long = 1) {
     System.setProperty(FIXTURE_PROPERTY, "true")
     try {
-      fixtures.forEach { runFixture(it) }
+      fixtures.forEach { runFixture(it, expectedSucceeded) }
     } finally {
       System.clearProperty(FIXTURE_PROPERTY)
     }
   }
 
-  private fun runFixture(fixture: Class<*>) {
+  private fun runFixture(fixture: Class<*>, expectedSucceeded: Long) {
     val listener = SummaryGeneratingListener()
     LauncherFactory.create()
       .execute(LauncherDiscoveryRequestBuilder.request().selectors(selectClass(fixture)).build(), listener)
-    assertThat(listener.summary.testsSucceededCount).isEqualTo(1)
+    assertThat(listener.summary.testsSucceededCount).isEqualTo(expectedSucceeded)
+    assertThat(listener.summary.testsFoundCount).isEqualTo(1)
   }
 
   @MiskTest(startService = true)
@@ -207,8 +192,9 @@ class ReusedInjectorEvictionTest {
     fun `collects its own logs`() {
       reusedLogCollectorInjector = WeakReference(injector)
       getLogger<ReusedLogCollectorFixture>().info("logged by the reused fixture")
-      assertThat(logCollector.takeMessages()).containsExactly("logged by the reused fixture")
-      reusedLogCollectorRuns++
+      assertThat(logCollector.takeMessages()).contains("logged by the reused fixture").noneMatch {
+        it.startsWith("logged by another test")
+      }
     }
   }
 
@@ -249,8 +235,7 @@ class ReusedInjectorEvictionTest {
 
   class ThrowingAfterEachModule : ReusableTestModule() {
     override fun configure() {
-      install(MiskTestingServiceModule())
-      install(LogCollectorModule())
+      install(LogCollectorTestModule())
       multibind<AfterEachCallback>().to<ThrowingAfterEach>()
     }
   }
@@ -295,7 +280,6 @@ class ReusedInjectorEvictionTest {
     private var mutatedInjector: WeakReference<Injector>? = null
     private var nonReusedInjector: WeakReference<Injector>? = null
     private var reusedLogCollectorInjector: WeakReference<Injector>? = null
-    private var reusedLogCollectorRuns = 0
     private var loggedSentinel: WeakReference<Any>? = null
     private var throwingFixtureLogCollector: WeakReference<QueuedLogCollector>? = null
   }

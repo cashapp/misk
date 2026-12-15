@@ -167,17 +167,17 @@ class QueuedLogCollector @Inject constructor() : AbstractIdleService(), LogColle
   /** Stops collecting. Events already collected stay available. */
   public override fun shutDown() {
     started = false
-    synchronized(lock) { active = false }
     rootLogger()?.detachAppender(appender)
     appender.stop()
   }
 
   override fun reset() {
+    val resume = started
     synchronized(lock) {
       queue.clear()
-      if (started) active = true
+      if (resume) active = true
     }
-    if (started) rootLogger()?.addAppender(appender)
+    if (resume) rootLogger()?.addAppender(appender)
   }
 
   /** Stops collecting and drops collected events until the next [reset]. Used between tests of a reused injector. */
