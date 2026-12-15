@@ -53,6 +53,7 @@ aws2DynamodbEnhanced = { module = "software.amazon.awssdk:dynamodb-enhanced", ve
 aws2HttpClientSpi = { module = "software.amazon.awssdk:http-client-spi", version.ref = "aws2" }
 aws2Kms = { module = "software.amazon.awssdk:kms", version.ref = "aws2" }
 aws2Regions = { module = "software.amazon.awssdk:regions", version.ref = "aws2" }
+aws2RetriesSpi = { module = "software.amazon.awssdk:retries-spi", version.ref = "aws2" }
 aws2S3 = { module = "software.amazon.awssdk:s3", version.ref = "aws2" }
 aws2Sqs = { module = "software.amazon.awssdk:sqs", version.ref = "aws2" }
 aws2SecretManager = { module = "com.amazonaws.secretsmanager:aws-secretsmanager-jdbc", version = "2.1.0" }
