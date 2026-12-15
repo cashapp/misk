@@ -238,8 +238,7 @@ internal class MiskTestExtension : BeforeEachCallback, AfterEachCallback {
       try {
         afterEachCallbacks.forEach { it.afterEach(context) }
       } finally {
-        // A reused injector keeps its services running while idle in the cache, so stop its log
-        // collector from recording other tests' events (and keeping their arguments reachable).
+        // Services of a cached injector keep running, so stop its collector retaining other tests' logs.
         if (context.reuseInjector()) {
           testFixtures.filterIsInstance<QueuedLogCollector>().forEach { it.pause() }
         }
