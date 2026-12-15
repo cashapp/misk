@@ -112,7 +112,7 @@ constructor(
       DynamoDbClient.builder()
         .region(Region.of(awsRegion.name))
         .credentialsProvider(awsCredentialsProvider)
-        .overrideConfiguration(withDefaultRetryMode(clientOverrideConfig))
+        .overrideConfiguration(withLegacyRetryDefault(clientOverrideConfig, legacyDynamoDbRetryStrategy()))
     if (endpointOverride != null) {
       builder.endpointOverride(endpointOverride)
     }
@@ -128,7 +128,9 @@ constructor(
       DynamoDbStreamsClient.builder()
         .region(Region.of(awsRegion.name))
         .credentialsProvider(awsCredentialsProvider)
-        .overrideConfiguration(withDefaultRetryMode(clientOverrideConfig))
+        .overrideConfiguration(
+          withLegacyRetryDefault(clientOverrideConfig, AwsRetryStrategy.forRetryMode(RetryMode.LEGACY))
+        )
     if (endpointOverride != null) {
       builder.endpointOverride(endpointOverride)
     }
@@ -142,19 +144,21 @@ constructor(
 }
 
 /**
- * Returns [config] with DynamoDB's legacy retry strategy when nothing else picks a retry mode.
+ * Returns [config] with [legacyStrategy] when nothing else picks a retry mode.
  *
- * AWS SDK 2.58.0 changed the default retry mode from legacy to standard, which cuts DynamoDB from nine attempts to
- * four. Keeping legacy as the default means an SDK upgrade doesn't change how DynamoDB clients retry. A retry setting
- * in [config], the `aws.retryMode` system property, the `AWS_RETRY_MODE` environment variable or the profile's
- * `retry_mode` still applies.
+ * AWS SDK 2.58.0 changed the default retry mode from legacy to standard, which cuts DynamoDB from nine attempts to four
+ * and other clients, including DynamoDB Streams, from four to three. Keeping legacy as the default means an SDK upgrade
+ * doesn't change how these clients retry. A retry setting in [config], the `aws.retryMode` system property, the
+ * `AWS_RETRY_MODE` environment variable or the profile's `retry_mode` still applies.
  *
- * The strategy matches the SDK's legacy DynamoDB defaults: nine attempts with exponential backoff from 25 ms, capped at
- * 20 seconds. Setting `RetryMode.LEGACY` on the client instead would use the generic legacy strategy, which allows only
- * four attempts.
+ * [legacyStrategy] must be the strategy the SDK picks for the client in legacy mode. Setting `RetryMode.LEGACY` on the
+ * client instead would give DynamoDB the generic legacy strategy, which allows only four attempts.
  */
 @Suppress("DEPRECATION") // retryPolicy() is deprecated, but callers may still set it.
-internal fun withDefaultRetryMode(config: ClientOverrideConfiguration): ClientOverrideConfiguration {
+internal fun withLegacyRetryDefault(
+  config: ClientOverrideConfiguration,
+  legacyStrategy: RetryStrategy,
+): ClientOverrideConfiguration {
   if (
     config.retryMode().isPresent ||
       config.retryStrategy().isPresent ||
@@ -167,10 +171,11 @@ internal fun withDefaultRetryMode(config: ClientOverrideConfiguration): ClientOv
   config.defaultProfileFileSupplier().ifPresent { resolver.profileFile(it) }
   config.defaultProfileName().ifPresent { resolver.profileName(it) }
   if (resolver.resolve() != RetryMode.LEGACY) return config
-  return config.toBuilder().retryStrategy(legacyDynamoDbRetryStrategy()).build()
+  return config.toBuilder().retryStrategy(legacyStrategy).build()
 }
 
-private fun legacyDynamoDbRetryStrategy(): RetryStrategy =
+/** The SDK's legacy DynamoDB strategy: nine attempts with exponential backoff from 25 ms, capped at 20 seconds. */
+internal fun legacyDynamoDbRetryStrategy(): RetryStrategy =
   AwsRetryStrategy.forRetryMode(RetryMode.LEGACY)
     .toBuilder()
     .maxAttempts(LEGACY_DYNAMODB_MAX_ATTEMPTS)
