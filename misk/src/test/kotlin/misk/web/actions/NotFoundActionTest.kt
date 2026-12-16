@@ -6,6 +6,7 @@ import misk.MiskTestingServiceModule
 import misk.inject.KAbstractModule
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
+import misk.web.Get
 import misk.web.Post
 import misk.web.RequestBody
 import misk.web.RequestContentType
@@ -13,6 +14,7 @@ import misk.web.ResponseContentType
 import misk.web.WebActionModule
 import misk.web.WebServerTestingModule
 import misk.web.jetty.JettyService
+import misk.web.jetty.WebActionsServlet
 import misk.web.mediatype.MediaTypes
 import misk.web.mediatype.asMediaType
 import okhttp3.MediaType
@@ -36,6 +38,7 @@ class NotFoundActionTest {
 
   @Inject private lateinit var moshi: Moshi
   @Inject private lateinit var jettyService: JettyService
+  @Inject private lateinit var webActionsServlet: WebActionsServlet
 
   private val packetJsonAdapter
     get() = moshi.adapter(Packet::class.java)
@@ -161,6 +164,33 @@ class NotFoundActionTest {
       )
   }
 
+  @Test
+  fun responseMessageOmitsAcceptWhenAlternativeHasNoResponseContentType() {
+    val actionMetadata =
+      webActionsServlet.boundActions.single { it.pathPattern.pattern == "/no-response-content-type" }.metadata
+    assertThat(actionMetadata.responseMediaType).isNull()
+
+    val wrongMethod = post("/no-response-content-type", plainTextMediaType, "hello")
+    val response = httpClient.newCall(wrongMethod).execute()
+    assertThat(response.code).isEqualTo(405)
+    assertThat(response.body!!.source().readUtf8())
+      .isEqualTo(
+        """
+        |Nothing found at /no-response-content-type.
+        |
+        |Received:
+        |POST /no-response-content-type
+        |Accept: */*
+        |Content-Type: text/plain;charset=UTF-8
+        |
+        |Alternative:
+        |GET /no-response-content-type
+        |Content-Type: */*
+        |"""
+          .trimMargin()
+      )
+  }
+
   private fun head(path: String, acceptedMediaType: MediaType? = null): Request {
     return Request.Builder()
       .head()
@@ -200,7 +230,13 @@ class NotFoundActionTest {
       install(MiskTestingServiceModule())
       install(WebActionModule.create<EchoAction>())
       install(WebActionModule.create<EchoFooAction>())
+      install(WebActionModule.create<NoResponseContentTypeAction>())
     }
+  }
+
+  private class NoResponseContentTypeAction @Inject constructor() : WebAction {
+    @Get("/no-response-content-type")
+    fun get(): String = "ok"
   }
 
   private class EchoAction @Inject constructor() : WebAction {
