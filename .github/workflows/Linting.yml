@@ -28,6 +28,11 @@ jobs:
       - name: Hermit
         run: bash .github/workflows/activate-hermit.sh
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          gradle-home-cache-excludes: caches/build-cache-1
+
       - name: API Check
         run: gradle apiCheck
 
@@ -41,6 +46,11 @@ jobs:
 
       - name: Hermit
         run: bash .github/workflows/activate-hermit.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          gradle-home-cache-excludes: caches/build-cache-1
 
       - name: Project Health
         run: gradle projectHealth
