@@ -1,10 +1,11 @@
 package misk
 
+import com.google.common.util.concurrent.Service.State
 import com.google.common.util.concurrent.ServiceManager
+import jakarta.inject.Inject
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import misk.inject.KAbstractModule
@@ -24,8 +25,9 @@ internal class MiskApplicationListenerTest {
     application(recorder).start().stop()
 
     assertThat(recorder.applicationStoppedLatch.await(10, TimeUnit.SECONDS)).isTrue()
+    // Guava's healthy and stopped callbacks can run after the corresponding await returns.
     assertThat(recorder.events)
-      .containsExactly("services healthy", "application started", "services stopped", "application stopped")
+      .containsExactly("application started" to setOf(State.RUNNING), "application stopped" to setOf(State.TERMINATED))
   }
 
   @Test
@@ -43,7 +45,7 @@ internal class MiskApplicationListenerTest {
     running.stop()
 
     assertThat(recorder.applicationStoppedLatch.await(10, TimeUnit.SECONDS)).isTrue()
-    assertThat(recorder.events).contains("application started", "application stopped")
+    assertThat(recorder.events.map { it.first }).contains("application started", "application stopped")
   }
 
   @Test
@@ -77,31 +79,24 @@ internal class MiskApplicationListenerTest {
         override fun configure() {
           bind<WebConfig>().toInstance(WebConfig(port = 0, disable_jetty = true))
           for (listener in listeners) {
-            if (listener is ServiceManager.Listener) multibind<ServiceManager.Listener>().toInstance(listener)
             multibind<MiskApplicationListener>().toInstance(listener)
           }
         }
       },
     )
 
-  private class Recorder : ServiceManager.Listener(), MiskApplicationListener {
-    val events = CopyOnWriteArrayList<String>()
+  private class Recorder : MiskApplicationListener {
+    @Inject private lateinit var serviceManager: ServiceManager
+
+    val events = mutableListOf<Pair<String, Set<State>>>()
     val applicationStoppedLatch = CountDownLatch(1)
 
-    override fun healthy() {
-      events += "services healthy"
-    }
-
-    override fun stopped() {
-      events += "services stopped"
-    }
-
     override fun applicationStarted() {
-      events += "application started"
+      events += "application started" to serviceManager.servicesByState().keySet()
     }
 
     override fun applicationStopped() {
-      events += "application stopped"
+      events += "application stopped" to serviceManager.servicesByState().keySet()
       applicationStoppedLatch.countDown()
     }
   }
