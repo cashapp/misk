@@ -7,6 +7,15 @@ The Changelog consequently will not be updated regularly since releases only inc
 
 Major and breaking changes will still be documented in the Changelog.
 
+ClassGraph 5
+===
+
+`misk-testing` now depends on ClassGraph 5.0.3 instead of 4.8.201. ClassGraph 5 rewrites the API and is not source- or
+binary-compatible with 4.x. Gradle resolves one ClassGraph version per classpath, so services that use the 4.x API
+directly will break when they pick up this release until they port their code with the
+[porting guide](https://github.com/classgraph/classgraph/wiki/Porting-ClassGraph-4.x-code-to-ClassGraph-6.x) or pin
+ClassGraph 4. Misk stays on ClassGraph 5 rather than 6 because ClassGraph 6 requires JDK 25 and Misk targets JDK 17.
+
 Virtual-thread request limits
 ===
 

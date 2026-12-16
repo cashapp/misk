@@ -70,7 +70,7 @@ bucket4jCore = { module = "com.bucket4j:bucket4j_jdk17-core", version.ref = "buc
 bucket4jMySQL = { module = "com.bucket4j:bucket4j_jdk17-mysql", version.ref = "bucket4j" }
 bucket4jRedis = { module = "com.bucket4j:bucket4j_jdk17-jedis", version.ref = "bucket4j" }
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version = "3.2.2" }
-classGraph = { module = "io.github.classgraph:classgraph", version = "4.8.201" }
+classGraph = { module = "io.github.classgraph:classgraph", version = "5.0.3" }
 concurrencyLimitsCore = { module = "com.netflix.concurrency-limits:concurrency-limits-core", version = "0.5.3" }
 conscrypt = { module = "org.conscrypt:conscrypt-openjdk-uber", version = "2.10.0" }
 cronUtils = { module = "com.cronutils:cron-utils", version = "9.2.1" }
