@@ -25,6 +25,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
 
+      - name: Hermit cache key
+        id: hermit-cache-key
+        run: bash .github/workflows/hermit-cache-key.sh
+
+      - name: Cache Hermit packages
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/hermit/pkg
+          key: hermit-${{ runner.os }}-${{ steps.hermit-cache-key.outputs.hash }}
+
       - name: Hermit
         run: bash .github/workflows/activate-hermit.sh
 
@@ -38,6 +48,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
+
+      - name: Hermit cache key
+        id: hermit-cache-key
+        run: bash .github/workflows/hermit-cache-key.sh
+
+      - name: Cache Hermit packages
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/hermit/pkg
+          key: hermit-${{ runner.os }}-${{ steps.hermit-cache-key.outputs.hash }}
 
       - name: Hermit
         run: bash .github/workflows/activate-hermit.sh
