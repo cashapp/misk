@@ -9,6 +9,7 @@ import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 import kotlin.reflect.KClass
 import kotlinx.coroutines.channels.SendChannel
+import misk.MiskCaller
 import misk.annotation.ExperimentalMiskApi
 import misk.inject.BindingQualifier
 import misk.inject.KAbstractModule
@@ -22,6 +23,7 @@ import misk.inject.typeLiteral
 import misk.mcp.action.McpStreamManager
 import misk.mcp.config.McpConfig
 import misk.mcp.internal.McpJsonRpcMessageUnmarshaller
+import misk.mcp.internal.McpToolAuthorizers
 import misk.mcp.internal.MiskStreamableHttpServerTransport
 import misk.mcp.internal.MiskWebSocketServerTransport
 import misk.scope.ActionScoped
@@ -164,6 +166,13 @@ private constructor(
     val toolsProvider = binder().getProvider(setOfType<McpTool<*>>().toKey(qualifier))
 
     val mcpMetricsProvider = binder().getProvider(McpMetrics::class.java)
+    val callerProvider = binder().getProvider(keyOf<ActionScoped<MiskCaller?>>())
+    val toolAuthorizerFactoriesProvider = binder().getProvider(setOfType<McpToolAuthorizer.Factory>().toKey())
+    // Created with the first server rather than eagerly: creating tools while the injector is created would also create
+    // their dependencies, such as database clients, before the services they need have started.
+    val toolAuthorizers by lazy {
+      McpToolAuthorizers.create(toolsProvider.get(), toolAuthorizerFactoriesProvider.get())
+    }
 
     // Bind the factories for the transports
     val streamableHttpServerTransportFactoryKey = keyOf<MiskStreamableHttpServerTransport.Factory>(qualifier)
@@ -213,6 +222,8 @@ private constructor(
         prompts = promptsProvider.get().toSet(),
         instructionsProvider = instructionsProvider,
         mcpMetrics = mcpMetricsProvider.get(),
+        caller = callerProvider.get(),
+        toolAuthorizers = toolAuthorizers,
       )
     }
     val mcpServerProvider = getProvider(serverKey)
@@ -322,6 +333,8 @@ private constructor(
     override fun configure() {
       // Install the Unmarshaller for MCP JSON RPC messages. This uses the kotlin-sdk provided deserializer
       multibind<Unmarshaller.Factory>().to<McpJsonRpcMessageUnmarshaller.Factory>()
+
+      newMultibinder<McpToolAuthorizer.Factory>()
     }
   }
 }

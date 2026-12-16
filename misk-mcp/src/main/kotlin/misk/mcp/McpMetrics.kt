@@ -27,6 +27,7 @@ import misk.metrics.v2.Metrics
  * **Outcomes:**
  * - [ToolCallOutcome.Success]: Tool executed successfully and returned a result
  * - [ToolCallOutcome.Error]: Tool executed but returned an error result (isError=true)
+ * - [ToolCallOutcome.Unauthorized]: The caller was not authorized to call the tool, so its handler did not run
  * - [ToolCallOutcome.Exception]: Tool execution threw an unhandled exception
  *
  * ## Usage
@@ -87,7 +88,7 @@ internal class McpMetrics @Inject internal constructor(metrics: Metrics) {
    * @param serverName The name of the MCP server instance
    * @param version The version of the MCP server instance
    * @param toolName The name of the executed tool
-   * @param outcome The execution outcome (Success, Error, or Exception)
+   * @param outcome The execution outcome (Success, Error, Unauthorized, or Exception)
    */
   fun mcpToolHandlerLatency(
     duration: Duration,
@@ -114,6 +115,9 @@ internal class McpMetrics @Inject internal constructor(metrics: Metrics) {
 
     /** Tool executed but returned an error result (CallToolResult.isError = true) */
     Error,
+
+    /** The caller was not authorized to call the tool, so its handler did not run */
+    Unauthorized,
 
     /** Tool execution threw an unhandled exception */
     Exception,

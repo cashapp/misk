@@ -190,6 +190,7 @@ internal constructor(
    * @param block Function executed with [MiskMcpServer] as receiver context
    */
   suspend fun withSseChannel(sendChannel: SendChannel<ServerSentEvent>, block: suspend ServerSession.() -> Unit) {
+    val callerContext = mcpServer.sessionCallerContext()
 
     val transport =
       streamableHttpServerTransportFactory.create(sendChannel).also {
@@ -199,7 +200,7 @@ internal constructor(
     val session = mcpServer.createSession(transport).initialize()
 
     try {
-      withContext(McpServerSession(session)) { block(session) }
+      withContext(McpServerSession(session) + callerContext) { block(session) }
     } finally {
       transport.close()
     }
@@ -221,6 +222,7 @@ internal constructor(
    */
   fun withWebSocket(webSocket: WebSocket): WebSocketListener =
     object : WebSocketListener() {
+      private val callerContext = mcpServer.sessionCallerContext()
 
       private val webSocketTransport =
         webSocketsServerTransportFactory.create(webSocket).also {
@@ -232,7 +234,7 @@ internal constructor(
       // we need to move the handling to a different thread so that websocket handling
       // thread is freed for additional messages.
       private val coroutineScope =
-        CoroutineScope(Dispatchers.IO.limitedParallelism(1) + McpServerSession(serverSession))
+        CoroutineScope(Dispatchers.IO.limitedParallelism(1) + McpServerSession(serverSession) + callerContext)
 
       override fun onMessage(webSocket: WebSocket, text: String) {
         logger.debug { "Received message: $text" }
