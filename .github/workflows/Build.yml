@@ -80,6 +80,7 @@ jobs:
           check_name: Test Report - ${{ matrix.cmd }}
           job_name: Test - ${{ matrix.cmd }}
           report_paths: '**/build/test-results/**/TEST-*.xml'
+          check_retries: true
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
   publish:
