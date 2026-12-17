@@ -3,8 +3,8 @@ package misk
 import com.google.common.util.concurrent.AbstractIdleService
 import com.google.common.util.concurrent.Service.State
 import com.google.common.util.concurrent.ServiceManager
+import com.google.inject.Provider
 import jakarta.inject.Inject
-import jakarta.inject.Provider
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
