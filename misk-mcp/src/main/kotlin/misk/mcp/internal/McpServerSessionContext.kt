@@ -4,6 +4,7 @@ import io.modelcontextprotocol.kotlin.sdk.server.ClientConnection
 import io.modelcontextprotocol.kotlin.sdk.server.ServerSession
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+import misk.MiskCaller
 
 /**
  * Coroutine context element that holds an MCP server session.
@@ -38,4 +39,16 @@ data class McpClientConnection(val clientConnection: ClientConnection) :
 
   /** Returns a string representation of the object. */
   override fun toString(): String = "McpClientConnection"
+}
+
+/**
+ * Coroutine context element that holds the [MiskCaller] of an MCP session.
+ *
+ * The caller is resolved when the session is created, while the HTTP request or WebSocket upgrade is still in action
+ * scope, so that per-tool access control works for messages handled outside that scope (such as WebSocket messages).
+ */
+internal class McpSessionCaller(val caller: MiskCaller?) : AbstractCoroutineContextElement(McpSessionCaller) {
+  companion object Key : CoroutineContext.Key<McpSessionCaller>
+
+  override fun toString(): String = "McpSessionCaller"
 }

@@ -13,7 +13,7 @@ googleAuth = "1.39.1"
 googleHttp = "2.0.0"
 guava = "33.5.0-jre"
 hoplite = "2.7.5"
-jackson = "3.2.1"
+jackson = "3.3.1"
 jooq = "3.19.29"
 junit = "5.14.2"
 kotest = "6.2.7"
@@ -53,6 +53,7 @@ aws2DynamodbEnhanced = { module = "software.amazon.awssdk:dynamodb-enhanced", ve
 aws2HttpClientSpi = { module = "software.amazon.awssdk:http-client-spi", version.ref = "aws2" }
 aws2Kms = { module = "software.amazon.awssdk:kms", version.ref = "aws2" }
 aws2Regions = { module = "software.amazon.awssdk:regions", version.ref = "aws2" }
+aws2RetriesSpi = { module = "software.amazon.awssdk:retries-spi", version.ref = "aws2" }
 aws2S3 = { module = "software.amazon.awssdk:s3", version.ref = "aws2" }
 aws2Sqs = { module = "software.amazon.awssdk:sqs", version.ref = "aws2" }
 aws2SecretManager = { module = "com.amazonaws.secretsmanager:aws-secretsmanager-jdbc", version = "2.1.0" }
@@ -69,8 +70,9 @@ bucket4jCore = { module = "com.bucket4j:bucket4j_jdk17-core", version.ref = "buc
 bucket4jMySQL = { module = "com.bucket4j:bucket4j_jdk17-mysql", version.ref = "bucket4j" }
 bucket4jRedis = { module = "com.bucket4j:bucket4j_jdk17-jedis", version.ref = "bucket4j" }
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version = "3.2.2" }
-classGraph = { module = "io.github.classgraph:classgraph", version = "4.8.179" }
+classGraph = { module = "io.github.classgraph:classgraph", version = "4.8.201" }
 concurrencyLimitsCore = { module = "com.netflix.concurrency-limits:concurrency-limits-core", version = "0.5.3" }
+conscrypt = { module = "org.conscrypt:conscrypt-openjdk-uber", version = "2.10.0" }
 cronUtils = { module = "com.cronutils:cron-utils", version = "9.2.1" }
 datasourceProxy = { module = "net.ttddyy:datasource-proxy", version = "1.11.0" }
 detektApi = { module = "dev.detekt:detekt-api", version.ref = "detekt" }
@@ -197,8 +199,8 @@ kubernetesClient = { module = "io.kubernetes:client-java", version = "27.0.0" }
 kubernetesClientApi = { module = "io.kubernetes:client-java-api", version = "27.0.0" }
 launchDarkly = { module = "com.launchdarkly:launchdarkly-java-server-sdk", version = "7.10.2" }
 lettuceCore = { module = "io.lettuce:lettuce-core", version = "6.8.1.RELEASE" }
-logbackClassic = { module = "ch.qos.logback:logback-classic", version = "1.5.36" }
-logbackCore = { module = "ch.qos.logback:logback-core", version = "1.5.36" }
+logbackClassic = { module = "ch.qos.logback:logback-classic", version = "1.6.8" }
+logbackCore = { module = "ch.qos.logback:logback-core", version = "1.6.8" }
 loggingApi = { module = "io.github.microutils:kotlin-logging", version = "3.0.5" }
 mcpKotlinSdkClient = { module = "io.modelcontextprotocol:kotlin-sdk-client", version.ref = "mcp" }
 mcpKotlinSdkCore = { module = "io.modelcontextprotocol:kotlin-sdk-core", version.ref = "mcp" }
@@ -243,7 +245,7 @@ openTracingJdbc = { module = "io.opentracing.contrib:opentracing-jdbc", version 
 openTracingMock = { module = "io.opentracing:opentracing-mock", version = "0.33.0" }
 openTracingOkHttp = { module = "io.opentracing.contrib:opentracing-okhttp3", version = "3.0.0" }
 openTracingUtil = { module = "io.opentracing:opentracing-util", version = "0.33.0" }
-postgresql = { module = "org.postgresql:postgresql", version = "42.7.14" }
+postgresql = { module = "org.postgresql:postgresql", version = "42.7.15" }
 prometheusClient = { module = "io.prometheus:simpleclient", version.ref = "prometheus" }
 prometheusClientBom = { module = "io.prometheus:simpleclient_bom", version.ref = "prometheus" }
 prometheusClientCommon = { module = "io.prometheus:simpleclient_common", version.ref = "prometheus" }

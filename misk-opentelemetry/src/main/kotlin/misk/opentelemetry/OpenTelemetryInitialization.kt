@@ -24,7 +24,11 @@ private const val SEMCONV_STABILITY_OPT_IN_PROPERTY = "otel.semconv-stability.op
 private const val SEMCONV_STABILITY_OPT_IN_ENV = "OTEL_SEMCONV_STABILITY_OPT_IN"
 private const val STABLE_DATABASE_SEMCONV = "database"
 
-/** How long the SDK shutdown hook waits for running Misk applications to stop before closing the SDK anyway. */
+/**
+ * How long the SDK shutdown hook waits for running Misk applications to stop before closing the SDK anyway. It is long
+ * enough for an application to sleep through its web server's drain, which can exceed a platform's termination grace
+ * period; an application that stalls past that grace period is killed before the SDK's final flush.
+ */
 private val APPLICATION_STOP_TIMEOUT = Duration.ofSeconds(60)
 
 /**
@@ -98,12 +102,13 @@ fun openTelemetrySdkBuilder(serviceName: String? = null): AutoConfiguredOpenTele
  *   `OTEL_INSTRUMENTATION_RUNTIME_TELEMETRY_EMIT_EXPERIMENTAL_JFR_METRICS=true` to add JFR-based metrics; they increase
  *   memory usage and only start when metrics export.
  * - The SDK is closed by a shutdown hook that first waits (up to 60 seconds) for Misk applications binding
- *   [OpenTelemetryModule] to stop, so metrics recorded while they drain are still exported. It then flushes metrics,
- *   spans and logs together, waits for in-flight metric exports, such as one retrying through a brief collector outage,
- *   because closing the SDK cancels them, and shuts the SDK down, all within [shutdownTimeout]. It waits only for the
- *   exports of autoconfigured metric exporters: a metric reader that `customize` registers itself is flushed, but its
- *   in-flight exports are not waited for. Autoconfigure's own shutdown hook is disabled, since it could close the SDK
- *   while services are still stopping.
+ *   [OpenTelemetryModule] to stop, so metrics recorded while they drain are still exported. The hook then flushes
+ *   metrics, spans and logs together, waits for in-flight metric exports, such as one retrying through a brief
+ *   collector outage, because closing the SDK cancels them, and shuts the SDK down, all within [shutdownTimeout]. It
+ *   waits only for the exports of autoconfigured metric exporters: a metric reader that `customize` registers itself is
+ *   flushed, but its in-flight exports are not waited for. An application still stopping when the platform kills the
+ *   process, such as at the end of a Kubernetes termination grace period, loses its final export interval.
+ *   Autoconfigure's own shutdown hook is disabled, since it could close the SDK while services are still stopping.
  *
  * @param serviceName used as the default OTel service name; OTEL_SERVICE_NAME overrides it. Note that this default
  *   (like any `otel.service.name` value) takes precedence over a `service.name` entry in OTEL_RESOURCE_ATTRIBUTES.
@@ -182,7 +187,11 @@ fun initializeOpenTelemetrySdk(
       .addShutdownHook(
         Thread(
           {
-            RunningApplications.awaitStopped(APPLICATION_STOP_TIMEOUT)
+            if (!RunningApplications.awaitStopped(APPLICATION_STOP_TIMEOUT)) {
+              logger.warn {
+                "Closing the OpenTelemetry SDK with a Misk application still running after $APPLICATION_STOP_TIMEOUT"
+              }
+            }
             runtimeMetrics.close()
             if (ownsSdk) closeAfterMetricExports(sdk, inFlightExports, shutdownTimeout)
           },
@@ -220,7 +229,8 @@ internal fun closeAfterMetricExports(sdk: OpenTelemetrySdk, exports: InFlightMet
   CompletableResultCode.ofAll(
       listOf(sdk.sdkMeterProvider.forceFlush(), sdk.sdkTracerProvider.forceFlush(), sdk.sdkLoggerProvider.forceFlush())
     )
-    .join(timeout.toNanos(), TimeUnit.NANOSECONDS)
+    // forceFlush only signals each reader's and processor's worker, so every wait comes out of the one deadline.
+    .join(deadlineNanos - System.nanoTime(), TimeUnit.NANOSECONDS)
   if (!exports.awaitCompleted(deadlineNanos)) {
     logger.warn { "Shutting down the OpenTelemetry SDK with metric exports still in flight after $timeout" }
   }

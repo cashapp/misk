@@ -45,8 +45,11 @@ open class WebActionException(
    */
   val details: List<AnyMessage> = listOf(),
 ) : RuntimeException(message, cause) {
-  val isClientError = grpcStatus?.isGrpcClientCode ?: code in (400..499)
-  val isServerError = grpcStatus?.isGrpcServerCode ?: code in (500..599)
+  /** True if [code] is a 4xx HTTP status. [grpcStatus] does not affect this classification. */
+  val isClientError = code in (400..499)
+
+  /** True if [code] is a 5xx HTTP status. [grpcStatus] does not affect this classification. */
+  val isServerError = code in (500..599)
 
   constructor(code: Int, message: String, cause: Throwable? = null) : this(code, message, message, cause)
 
@@ -132,20 +135,3 @@ inline fun <T : Any> requireRequestNotNull(value: T?, lazyMessage: () -> String)
     return value
   }
 }
-
-private val GrpcStatus.isGrpcServerCode
-  get() =
-    this !in
-      setOf(
-        GrpcStatus.INVALID_ARGUMENT,
-        GrpcStatus.NOT_FOUND,
-        GrpcStatus.ALREADY_EXISTS,
-        GrpcStatus.FAILED_PRECONDITION,
-        GrpcStatus.ABORTED,
-        GrpcStatus.OUT_OF_RANGE,
-        GrpcStatus.DATA_LOSS,
-        GrpcStatus.PERMISSION_DENIED, // the spec doesn't mention if is client only, but sounds like it
-      )
-
-private val GrpcStatus.isGrpcClientCode
-  get() = true

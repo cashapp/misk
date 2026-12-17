@@ -149,6 +149,22 @@ public abstract interface class misk/mcp/McpTool$ToolResult {
 	public abstract fun isError ()Z
 }
 
+public abstract interface class misk/mcp/McpToolAuthorizer {
+	public abstract fun authorize (Lmisk/MiskCaller;)Lmisk/mcp/McpToolAuthorizer$Decision;
+}
+
+public final class misk/mcp/McpToolAuthorizer$Decision : java/lang/Enum {
+	public static final field ALLOW Lmisk/mcp/McpToolAuthorizer$Decision;
+	public static final field DENY Lmisk/mcp/McpToolAuthorizer$Decision;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lmisk/mcp/McpToolAuthorizer$Decision;
+	public static fun values ()[Lmisk/mcp/McpToolAuthorizer$Decision;
+}
+
+public abstract interface class misk/mcp/McpToolAuthorizer$Factory {
+	public abstract fun create (Lmisk/mcp/McpTool;Lkotlin/reflect/KFunction;)Lmisk/mcp/McpToolAuthorizer;
+}
+
 public abstract class misk/mcp/McpToolEmptyInput : misk/mcp/McpTool {
 	public fun <init> ()V
 	public synthetic fun handle (Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -183,9 +199,13 @@ public abstract interface class misk/mcp/MetaAwareTool {
 }
 
 public final class misk/mcp/MiskMcpServer : io/modelcontextprotocol/kotlin/sdk/server/Server {
+	public static final field Companion Lmisk/mcp/MiskMcpServer$Companion;
 	public final fun getConfig ()Lmisk/mcp/config/McpServerConfig;
 	public final fun getName ()Ljava/lang/String;
 	public final fun getVersion ()Ljava/lang/String;
+}
+
+public final class misk/mcp/MiskMcpServer$Companion {
 }
 
 public abstract class misk/mcp/StructuredMcpTool : misk/mcp/McpTool {
