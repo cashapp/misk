@@ -1,16 +1,16 @@
-@file:OptIn(ExperimentalMiskApi::class, ExperimentalMcpApi::class)
+@file:OptIn(ExperimentalMiskApi::class)
 
 package misk.mcp
 
-import io.modelcontextprotocol.kotlin.sdk.ExperimentalMcpApi
-import io.modelcontextprotocol.kotlin.sdk.types.TextContent
-import io.modelcontextprotocol.kotlin.sdk.types.buildCallToolRequest
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import misk.annotation.ExperimentalMiskApi
+import misk.mcp.protocol.CallToolRequest
+import misk.mcp.protocol.CallToolRequestParams
+import misk.mcp.protocol.TextContent
 import org.junit.jupiter.api.Test
 
 class McpToolHandleArgumentsTest {
@@ -51,7 +51,7 @@ class McpToolHandleArgumentsTest {
 
   @Test
   fun `handler decodes omitted arguments for McpToolEmptyInput`() = runTest {
-    val result = PingTool().handler(buildCallToolRequest { name = "ping" })
+    val result = PingTool().handler(CallToolRequest(CallToolRequestParams(name = "ping")))
 
     assertNotEquals(true, result.isError)
     assertEquals("pong", (result.content.single() as TextContent).text)
@@ -59,7 +59,7 @@ class McpToolHandleArgumentsTest {
 
   @Test
   fun `handler decodes omitted arguments for StructuredMcpToolEmptyInput`() = runTest {
-    val result = StatusTool().handler(buildCallToolRequest { name = "status" })
+    val result = StatusTool().handler(CallToolRequest(CallToolRequestParams(name = "status")))
 
     assertNotEquals(true, result.isError)
     assertEquals(StatusOutput(status = "ok"), assertNotNull(result.structuredContent).decode<StatusOutput>())
@@ -67,7 +67,7 @@ class McpToolHandleArgumentsTest {
 
   @Test
   fun `handler decodes omitted arguments when input properties have defaults`() = runTest {
-    val result = DefaultedTool().handler(buildCallToolRequest { name = "list_items" })
+    val result = DefaultedTool().handler(CallToolRequest(CallToolRequestParams(name = "list_items")))
 
     assertNotEquals(true, result.isError)
     assertEquals("limit=10", (result.content.single() as TextContent).text)
@@ -75,7 +75,7 @@ class McpToolHandleArgumentsTest {
 
   @Test
   fun `handler returns error result when required arguments are omitted`() = runTest {
-    val result = EchoTool().handler(buildCallToolRequest { name = "echo" })
+    val result = EchoTool().handler(CallToolRequest(CallToolRequestParams(name = "echo")))
 
     assertEquals(true, result.isError)
   }

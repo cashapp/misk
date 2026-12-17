@@ -3,16 +3,13 @@
 package misk.mcp
 
 import com.google.inject.Module
-import io.modelcontextprotocol.kotlin.sdk.client.Client
-import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
-import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlinx.coroutines.channels.SendChannel
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import misk.MiskCaller
 import misk.MiskTestingServiceModule
@@ -23,7 +20,9 @@ import misk.mcp.action.McpStreamManager
 import misk.mcp.action.handleMessage
 import misk.mcp.config.McpConfig
 import misk.mcp.config.McpServerConfig
-import misk.mcp.testing.asMcpStreamableHttpClient
+import misk.mcp.protocol.JSONRPCMessage
+import misk.mcp.protocol.TextContent
+import misk.mcp.testing.McpTestClient
 import misk.scope.ActionScoped
 import misk.security.authz.AccessControlModule
 import misk.security.authz.Authenticated
@@ -62,39 +61,24 @@ internal class McpToolAccessControlActionTest {
   @Inject lateinit var jettyService: JettyService
 
   @Test
-  fun `streamable http gates tools call by caller`() = runBlocking {
-    assertAccessControl { capabilities ->
-      clientFor(capabilities).asMcpStreamableHttpClient(jettyService.httpServerUrl)
-    }
-  }
-
-  private suspend fun assertAccessControl(connect: suspend (capabilities: List<String>) -> Client) {
+  fun `tools call is gated by caller`() = runTest {
     // The route's access annotations apply to every tool, including unrestricted ones.
-    assertFails { connect(emptyList()).close() }
-    assertFails { connect(listOf(ADMIN_CAPABILITY)).close() }
+    assertFails { client(emptyList()).listTools() }
+    assertFails { client(listOf(ADMIN_CAPABILITY)).listTools() }
 
-    withClient(connect(listOf(MCP_CAPABILITY))) { client ->
-      assertEquals(setOf(PUBLIC_TOOL, ADMIN_TOOL), client.toolNames())
-      assertEquals("Not authorized to call tool $ADMIN_TOOL", client.callText(ADMIN_TOOL, mapOf("target" to "prod")))
-      assertEquals("public-ok", client.callText(PUBLIC_TOOL))
-    }
+    val mcpCaller = client(listOf(MCP_CAPABILITY))
+    assertEquals(setOf(PUBLIC_TOOL, ADMIN_TOOL), mcpCaller.listTools().tools.map { it.name }.toSet())
+    assertEquals("Not authorized to call tool $ADMIN_TOOL", mcpCaller.callText(ADMIN_TOOL, mapOf("target" to "prod")))
+    assertEquals("public-ok", mcpCaller.callText(PUBLIC_TOOL))
 
-    withClient(connect(listOf(MCP_CAPABILITY, ADMIN_CAPABILITY))) { client ->
-      assertEquals("locked:prod", client.callText(ADMIN_TOOL, mapOf("target" to "prod")))
-    }
+    val adminCaller = client(listOf(MCP_CAPABILITY, ADMIN_CAPABILITY))
+    assertEquals("locked:prod", adminCaller.callText(ADMIN_TOOL, mapOf("target" to "prod")))
   }
 
-  private suspend fun withClient(client: Client, block: suspend (Client) -> Unit) {
-    try {
-      block(client)
-    } finally {
-      client.close()
-    }
-  }
+  private fun client(capabilities: List<String>) =
+    McpTestClient(clientFor(capabilities), jettyService.httpServerUrl.resolve("/mcp")!!)
 
-  private suspend fun Client.toolNames(): Set<String> = listTools().tools.map { it.name }.toSet()
-
-  private suspend fun Client.callText(name: String, arguments: Map<String, Any?> = emptyMap()): String =
+  private suspend fun McpTestClient.callText(name: String, arguments: Map<String, Any?> = emptyMap()): String =
     (callTool(name, arguments).content.single() as TextContent).text
 
   private fun clientFor(capabilities: List<String>): OkHttpClient =

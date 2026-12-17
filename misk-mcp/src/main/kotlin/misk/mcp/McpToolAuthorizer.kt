@@ -27,7 +27,7 @@ interface McpToolAuthorizer {
     /**
      * Returns an authorizer for [tool], or null if this factory does not restrict it. [handle] is the function MCP
      * invokes for the tool: `handle(input)`, or `handle()` or `handle(input, meta)` for the bridge base classes. Called
-     * once per tool, when the first server instance is created.
+     * once per tool, when the server is built at startup.
      */
     fun create(tool: McpTool<*>, handle: KFunction<*>): McpToolAuthorizer?
   }

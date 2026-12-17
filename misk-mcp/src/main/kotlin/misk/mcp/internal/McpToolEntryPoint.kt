@@ -1,11 +1,9 @@
 package misk.mcp.internal
 
-import io.modelcontextprotocol.kotlin.sdk.types.RequestMeta
 import kotlin.reflect.KClass
 import kotlin.reflect.KClassifier
 import kotlin.reflect.KFunction
 import kotlin.reflect.KTypeParameter
-import kotlin.reflect.full.allSupertypes
 import kotlin.reflect.full.isSubclassOf
 import kotlin.reflect.full.memberFunctions
 import kotlin.reflect.full.valueParameters
@@ -18,6 +16,7 @@ import misk.mcp.MetaAwareStructuredMcpTool
 import misk.mcp.MetaAwareTool
 import misk.mcp.StructuredMcpTool
 import misk.mcp.StructuredMcpToolEmptyInput
+import misk.mcp.protocol.RequestMeta
 
 /** Finds the `handle` function that [McpTool] invokes for a tool class. */
 @OptIn(ExperimentalMiskApi::class)
@@ -54,7 +53,7 @@ internal object McpToolEntryPoint {
   private val EMPTY_INPUT_BRIDGES: Set<KClass<*>> = setOf(McpToolEmptyInput::class, StructuredMcpToolEmptyInput::class)
 
   fun inputType(toolClass: KClass<*>): KClassifier? =
-    toolClass.allSupertypes.firstOrNull { it.classifier == McpTool::class }?.arguments?.singleOrNull()?.type?.classifier
+    typeArguments(toolClass.java, McpTool::class.java).single()?.classifier
 
   /** Whether [function] is a `handle` overload that MCP may invoke, rather than an unrelated overload. */
   fun isEntryPoint(function: KFunction<*>, inputType: KClassifier?): Boolean {

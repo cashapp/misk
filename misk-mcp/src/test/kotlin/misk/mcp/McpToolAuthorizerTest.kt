@@ -2,8 +2,6 @@
 
 package misk.mcp
 
-import io.modelcontextprotocol.kotlin.sdk.types.RequestMeta
-import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.prometheus.client.CollectorRegistry
 import kotlin.reflect.KFunction
 import kotlin.reflect.full.findAnnotation
@@ -14,6 +12,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import misk.MiskCaller
 import misk.annotation.ExperimentalMiskApi
+import misk.mcp.protocol.RequestMeta
+import misk.mcp.protocol.TextContent
 import misk.metrics.summaryCount
 import misk.scope.ActionScoped
 
@@ -90,7 +90,7 @@ class McpToolAuthorizerTest {
   fun `tools are callable only by authorized callers`() = runTest {
     val tools = arrayOf(PublicTool(), AllCapabilitiesTool(), MetaAwareAdminTool())
 
-    assertEquals(listOf("public", "all", "meta"), server(*tools, caller = null).listToolNames())
+    assertEquals(setOf("public", "all", "meta"), server(*tools, caller = null).listToolNames().toSet())
     assertEquals("ok", server(*tools, caller = null).callText("public"))
     assertEquals(DENIED, server(*tools, caller = user(OPERATOR)).callDenial("all", """{"target": "prod"}"""))
     assertEquals("prod", server(*tools, caller = user(OPERATOR, AUDIT)).callText("all", """{"target": "prod"}"""))
