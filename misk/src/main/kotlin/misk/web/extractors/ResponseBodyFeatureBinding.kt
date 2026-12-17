@@ -20,6 +20,7 @@ import misk.web.ResponseSink
 import misk.web.ResponseSinkChannel
 import misk.web.actions.WebSocketListener
 import misk.web.interceptors.ResponseBodyMarshallerFactory
+import misk.web.interceptors.isWildcard
 import misk.web.marshal.Marshaller
 import misk.web.mediatype.MediaTypes
 import misk.web.sse.ServerSentEvent
@@ -61,7 +62,7 @@ internal class ResponseBodyFeatureBinding(
     val httpCall = subject.httpCall
     subject.takeResponseBody().use { sink ->
       val contentType = responseBodyMarshaller.contentType()
-      if (httpCall.responseHeaders["Content-Type"] == null && contentType != null) {
+      if (httpCall.responseHeaders["Content-Type"] == null && contentType != null && !contentType.isWildcard()) {
         httpCall.setResponseHeader("Content-Type", contentType.toString())
       }
       val responseBody = responseBodyMarshaller.responseBody(returnValue, httpCall)
