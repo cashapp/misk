@@ -2061,6 +2061,16 @@ public final class misk/web/jetty/JettyService : com/google/common/util/concurre
 public final class misk/web/jetty/JettyService$Companion {
 }
 
+public final class misk/web/jetty/JnrUnixSocketConnector : org/eclipse/jetty/server/AbstractConnector {
+	public static final field Companion Lmisk/web/jetty/JnrUnixSocketConnector$Companion;
+	public fun getTransport ()Ljava/lang/Object;
+	public final fun getUnixSocket ()Ljava/lang/String;
+	public fun shutdown ()Ljava/util/concurrent/CompletableFuture;
+}
+
+public final class misk/web/jetty/JnrUnixSocketConnector$Companion {
+}
+
 public final class misk/web/jetty/MeasuredQueuedThreadPool : misk/web/jetty/MeasuredThreadPool {
 	public fun <init> (Lorg/eclipse/jetty/util/thread/QueuedThreadPool;)V
 	public fun activeCount ()I

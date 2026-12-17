@@ -9,6 +9,7 @@ import io.opentelemetry.api.metrics.LongCounter
 import io.opentelemetry.api.metrics.LongUpDownCounter
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import misk.web.jetty.JnrUnixSocketConnector
 import org.eclipse.jetty.io.Connection
 import org.eclipse.jetty.io.EndPoint
 import org.eclipse.jetty.server.Connector
@@ -152,10 +153,13 @@ constructor(
     Scheduler.newFixedRateSchedule(REFRESH_INTERVAL_MS, REFRESH_INTERVAL_MS, TimeUnit.MILLISECONDS)
 }
 
-/** Misk binds filesystem sockets with [UnixDomainServerConnector]. */
+/**
+ * Misk binds filesystem sockets with [UnixDomainServerConnector] and abstract sockets with [JnrUnixSocketConnector].
+ */
 private fun Connector.unixDomainSocketPath(): String? =
   when (this) {
     is UnixDomainServerConnector -> unixDomainPath?.toString()
+    is JnrUnixSocketConnector -> unixSocket
     else -> null
   }
 
