@@ -240,6 +240,17 @@ class BoundActionMatch(
 private fun MediaType.closestMediaRangeMatch(ranges: List<MediaRange>) =
   ranges.mapNotNull { it.matcher(this) }.sorted().firstOrNull()
 
+/** True when the action accepts any media type, including the default `*/*` range. */
+internal fun List<MediaRange>.acceptsAllMedia(): Boolean = any { it.type == MediaRange.WILDCARD }
+
+/**
+ * True when [mediaType] matches a range the action declared. The `*/*` fallback is not a declaration: a client
+ * sending a type the server never named is a client error, while a declared type with no unmarshaller is a server
+ * error.
+ */
+internal fun List<MediaRange>.matchesDeclared(mediaType: MediaType): Boolean =
+  any { it.type != MediaRange.WILDCARD && it.matcher(mediaType) != null }
+
 /**
  * Acts as the bridge between network interceptors and application interceptors.
  *

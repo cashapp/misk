@@ -63,8 +63,10 @@ internal constructor(
         append("Accept: $accept\n")
       }
       val contentType = httpCall.contentType()
-      if (contentType != null) {
-        append("Content-Type: $contentType\n")
+      val rawContentType = httpCall.requestHeaders["Content-Type"]
+      when {
+        contentType != null -> append("Content-Type: $contentType\n")
+        rawContentType != null -> append("Content-Type: $rawContentType\n")
       }
 
       for (element in alternativeActions) {
