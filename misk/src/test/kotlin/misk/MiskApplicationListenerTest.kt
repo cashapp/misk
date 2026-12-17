@@ -1,20 +1,28 @@
 package misk
 
+import com.google.common.util.concurrent.AbstractIdleService
+import com.google.common.util.concurrent.Service.State
 import com.google.common.util.concurrent.ServiceManager
+import jakarta.inject.Inject
+import jakarta.inject.Provider
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import misk.environment.DeploymentModule
 import misk.inject.KAbstractModule
 import misk.inject.getInstance
+import misk.inject.toKey
+import misk.web.MiskWebModule
 import misk.web.WebConfig
-import misk.web.WebTestingModule
+import misk.web.WebServerTestingModule
 import misk.web.jetty.JettyService
 import okhttp3.HttpUrl
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import wisp.deployment.TESTING
 
 internal class MiskApplicationListenerTest {
   @Test
@@ -25,7 +33,7 @@ internal class MiskApplicationListenerTest {
 
     assertThat(recorder.applicationStoppedLatch.await(10, TimeUnit.SECONDS)).isTrue()
     assertThat(recorder.events)
-      .containsExactly("services healthy", "application started", "services stopped", "application stopped")
+      .containsExactly("application started, services healthy: true", "application stopped, services stopped: true")
   }
 
   @Test
@@ -43,20 +51,27 @@ internal class MiskApplicationListenerTest {
     running.stop()
 
     assertThat(recorder.applicationStoppedLatch.await(10, TimeUnit.SECONDS)).isTrue()
-    assertThat(recorder.events).contains("application started", "application stopped")
+    assertThat(recorder.events)
+      .contains("application started, services healthy: true", "application stopped, services stopped: true")
   }
 
   @Test
   fun `applicationStopped arrives after Jetty stops serving`() {
-    // With a shutdown sleep and no dedicated health instance, Jetty keeps serving after the services stop, until
-    // MiskApplication stops it.
+    // With a shutdown sleep and no dedicated health instance, Jetty keeps serving after JettyService stops, until
+    // MiskApplication stops it. Jetty depends on the probe, so the probe stops after JettyService and before that.
     val probe = JettyProbe()
     val app =
       MiskApplication(
-        WebTestingModule(WebTestingModule.TESTING_WEB_CONFIG.copy(shutdown_sleep_ms = 200)),
+        DeploymentModule(TESTING),
+        MiskWebModule(
+          WebServerTestingModule.TESTING_WEB_CONFIG.copy(shutdown_sleep_ms = 200, override_shutdown_idle_timeout = 10),
+          jettyDependsOn = listOf(JettyProbe::class.toKey()),
+        ),
+        MiskTestingServiceModule(),
         object : KAbstractModule() {
           override fun configure() {
-            multibind<ServiceManager.Listener>().toInstance(probe)
+            bind<JettyProbe>().toInstance(probe)
+            install(ServiceModule<JettyProbe>())
             multibind<MiskApplicationListener>().toInstance(probe)
           }
         },
@@ -66,7 +81,7 @@ internal class MiskApplicationListenerTest {
     running.stop()
 
     assertThat(probe.applicationStoppedLatch.await(10, TimeUnit.SECONDS)).isTrue()
-    assertThat(probe.servingWhenServicesStopped).isTrue()
+    assertThat(probe.servingAfterJettyServiceStopped).isTrue()
     assertThat(probe.servingWhenApplicationStopped).isFalse()
   }
 
@@ -77,44 +92,43 @@ internal class MiskApplicationListenerTest {
         override fun configure() {
           bind<WebConfig>().toInstance(WebConfig(port = 0, disable_jetty = true))
           for (listener in listeners) {
-            if (listener is ServiceManager.Listener) multibind<ServiceManager.Listener>().toInstance(listener)
             multibind<MiskApplicationListener>().toInstance(listener)
           }
         }
       },
     )
 
-  private class Recorder : ServiceManager.Listener(), MiskApplicationListener {
+  /**
+   * Records the service state at each application event. ServiceManager.Listener callbacks can't be used for ordering:
+   * Guava can run them on the service's thread after awaitHealthy() and awaitStopped() have returned.
+   */
+  private class Recorder : MiskApplicationListener {
+    @Inject lateinit var serviceManager: Provider<ServiceManager>
     val events = CopyOnWriteArrayList<String>()
     val applicationStoppedLatch = CountDownLatch(1)
 
-    override fun healthy() {
-      events += "services healthy"
-    }
-
-    override fun stopped() {
-      events += "services stopped"
-    }
-
     override fun applicationStarted() {
-      events += "application started"
+      events += "application started, services healthy: ${serviceManager.get().isHealthy}"
     }
 
     override fun applicationStopped() {
-      events += "application stopped"
+      val states = serviceManager.get().servicesByState().keySet()
+      events += "application stopped, services stopped: ${states.all { it == State.TERMINATED || it == State.FAILED }}"
       applicationStoppedLatch.countDown()
     }
   }
 
-  /** Records whether Jetty accepts connections when the services stop and when the application stops. */
-  private class JettyProbe : ServiceManager.Listener(), MiskApplicationListener {
+  /** Records whether Jetty accepts connections after JettyService stops and when the application stops. */
+  private class JettyProbe : AbstractIdleService(), MiskApplicationListener {
     @Volatile var jettyUrl: HttpUrl? = null
-    @Volatile var servingWhenServicesStopped: Boolean? = null
+    @Volatile var servingAfterJettyServiceStopped: Boolean? = null
     @Volatile var servingWhenApplicationStopped: Boolean? = null
     val applicationStoppedLatch = CountDownLatch(1)
 
-    override fun stopped() {
-      servingWhenServicesStopped = acceptsConnections()
+    override fun startUp() {}
+
+    override fun shutDown() {
+      servingAfterJettyServiceStopped = acceptsConnections()
     }
 
     override fun applicationStopped() {
