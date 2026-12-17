@@ -1,5 +1,6 @@
 package misk
 
+import com.google.common.util.concurrent.AbstractIdleService
 import com.google.common.util.concurrent.Service.State
 import com.google.common.util.concurrent.ServiceManager
 import jakarta.inject.Inject
@@ -8,14 +9,18 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import misk.environment.DeploymentModule
 import misk.inject.KAbstractModule
 import misk.inject.getInstance
+import misk.inject.toKey
+import misk.web.MiskWebModule
 import misk.web.WebConfig
-import misk.web.WebTestingModule
+import misk.web.WebServerTestingModule
 import misk.web.jetty.JettyService
 import okhttp3.HttpUrl
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import wisp.deployment.TESTING
 
 internal class MiskApplicationListenerTest {
   @Test
@@ -50,15 +55,21 @@ internal class MiskApplicationListenerTest {
 
   @Test
   fun `applicationStopped arrives after Jetty stops serving`() {
-    // With a shutdown sleep and no dedicated health instance, Jetty keeps serving after the services stop, until
-    // MiskApplication stops it.
+    // Jetty keeps serving after JettyService stops in this configuration. The probe stops after JettyService, and
+    // MiskApplication waits for the probe's shutdown before closing the connector.
     val probe = JettyProbe()
     val app =
       MiskApplication(
-        WebTestingModule(WebTestingModule.TESTING_WEB_CONFIG.copy(shutdown_sleep_ms = 200)),
+        DeploymentModule(TESTING),
+        MiskWebModule(
+          WebServerTestingModule.TESTING_WEB_CONFIG.copy(shutdown_sleep_ms = 200, override_shutdown_idle_timeout = 10),
+          jettyDependsOn = listOf(JettyProbe::class.toKey()),
+        ),
+        MiskTestingServiceModule(),
         object : KAbstractModule() {
           override fun configure() {
-            multibind<ServiceManager.Listener>().toInstance(probe)
+            bind<JettyProbe>().toInstance(probe)
+            install(ServiceModule<JettyProbe>())
             multibind<MiskApplicationListener>().toInstance(probe)
           }
         },
@@ -68,7 +79,7 @@ internal class MiskApplicationListenerTest {
     running.stop()
 
     assertThat(probe.applicationStoppedLatch.await(10, TimeUnit.SECONDS)).isTrue()
-    assertThat(probe.servingWhenServicesStopped).isTrue()
+    assertThat(probe.servingAfterJettyServiceStopped).isTrue()
     assertThat(probe.servingWhenApplicationStopped).isFalse()
   }
 
@@ -101,15 +112,16 @@ internal class MiskApplicationListenerTest {
     }
   }
 
-  /** Records whether Jetty accepts connections when the services stop and when the application stops. */
-  private class JettyProbe : ServiceManager.Listener(), MiskApplicationListener {
+  private class JettyProbe : AbstractIdleService(), MiskApplicationListener {
     @Volatile var jettyUrl: HttpUrl? = null
-    @Volatile var servingWhenServicesStopped: Boolean? = null
+    @Volatile var servingAfterJettyServiceStopped: Boolean? = null
     @Volatile var servingWhenApplicationStopped: Boolean? = null
     val applicationStoppedLatch = CountDownLatch(1)
 
-    override fun stopped() {
-      servingWhenServicesStopped = acceptsConnections()
+    override fun startUp() {}
+
+    override fun shutDown() {
+      servingAfterJettyServiceStopped = acceptsConnections()
     }
 
     override fun applicationStopped() {
