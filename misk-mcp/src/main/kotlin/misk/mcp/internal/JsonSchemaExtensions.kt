@@ -10,6 +10,7 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.SerialKind
 import kotlinx.serialization.descriptors.StructureKind
 import kotlinx.serialization.descriptors.elementDescriptors
+import kotlinx.serialization.descriptors.nonNullOriginal
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -17,7 +18,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import misk.mcp.Description
 import misk.mcp.serializer
-
 
 /**
  * Generates a JSON schema for a serializable Kotlin type, including properties, types, and required fields.
@@ -81,11 +81,16 @@ private fun SerialDescriptor.generateJsonSchemaInternal(
   accumulatedObjectDescriptors: Set<SerialDescriptor> = emptySet(),
   label: String? = null,
 ): SchemaWithDefinitions {
-  // Handle specific types with custom schemas.
-  if (serialName in SERIAL_NAME_TO_JSON_SCHEMA_REF.keys) {
-    val reference = SERIAL_NAME_TO_JSON_SCHEMA_REF[serialName]!!
+  // Handle specific types with custom schemas. A nullable type has a descriptor of its own, with another serial name,
+  // and gets the schema of its non-null form.
+  val reference = SERIAL_NAME_TO_JSON_SCHEMA_REF[nonNullOriginal.serialName]
+  if (reference != null) {
     return SchemaWithDefinitions(
-      schema = buildJsonObject { put("\$ref", JsonPrimitive("$JSON_REF_PREFIX$reference")) },
+      schema =
+        buildJsonObject {
+          description?.let { put("description", JsonPrimitive(it)) }
+          put("\$ref", JsonPrimitive("$JSON_REF_PREFIX$reference"))
+        },
       requiredDefinitions = setOf(reference),
     )
   }
@@ -113,17 +118,20 @@ private fun SerialDescriptor.generateJsonSchemaInternal(
       SerialKind.ENUM -> {
         label?.let { put("properties", buildLabelProperty(it)) }
 
-        put("oneOf",
+        put(
+          "oneOf",
           buildJsonArray {
             (0 until elementsCount).forEach { index ->
               val enumValue = getElementName(index)
               val description = getElementAnnotations(index).description()
-              add(buildJsonObject {
-                put("const", JsonPrimitive(enumValue))
-                description?.let { put("description", JsonPrimitive(description)) }
-              })
+              add(
+                buildJsonObject {
+                  put("const", JsonPrimitive(enumValue))
+                  description?.let { put("description", JsonPrimitive(description)) }
+                }
+              )
             }
-          }
+          },
         )
       }
 
