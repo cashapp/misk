@@ -19,6 +19,7 @@ import misk.inject.KAbstractModule
 import misk.inject.ReusableTestModule
 import misk.inject.getInstance
 import misk.inject.uninject
+import misk.logging.QueuedLogCollector
 import misk.logging.getLogger
 import org.junit.jupiter.api.extension.AfterEachCallback
 import org.junit.jupiter.api.extension.BeforeEachCallback
@@ -30,7 +31,6 @@ internal class MiskTestExtension : BeforeEachCallback, AfterEachCallback {
 
   companion object {
     private val runningDependencies = ConcurrentHashMap.newKeySet<String>()
-    private val runningServices = ConcurrentHashMap.newKeySet<List<Module>>()
 
     // Tracked by identity, not by module key, because a module's hashCode can change after its
     // injector is cached. A manager leaves the set once it stops, so an evicted injector can be
@@ -49,9 +49,7 @@ internal class MiskTestExtension : BeforeEachCallback, AfterEachCallback {
       val builder =
         CacheBuilder.newBuilder().removalListener<List<Module>, Injector> { notification ->
           if (notification.cause == RemovalCause.EXPLICIT) return@removalListener
-          val key = notification.key ?: return@removalListener
           val injector = notification.value ?: return@removalListener
-          runningServices.remove(key)
           val serviceManager =
             try {
               injector.serviceManager()
@@ -73,7 +71,6 @@ internal class MiskTestExtension : BeforeEachCallback, AfterEachCallback {
 
     internal fun stopRunningReusedInjectors() {
       stopQuietly(startedServiceManagers.toList())
-      runningServices.clear()
       injectedModules.invalidateAll()
     }
 
@@ -171,7 +168,7 @@ internal class MiskTestExtension : BeforeEachCallback, AfterEachCallback {
               "but no ServiceManager is bound. Did you forget to install MiskTestingServiceModule?"
           )
         }
-        if (context.reuseInjector() && runningServices.contains(context.getSortedActionTestModules())) {
+        if (context.reuseInjector() && startedServiceManagers.contains(serviceManager!!)) {
           return
         }
         try {
@@ -191,7 +188,6 @@ internal class MiskTestExtension : BeforeEachCallback, AfterEachCallback {
               throw e
             }
           }
-          runningServices.add(context.getSortedActionTestModules())
           if (context.reuseInjector()) startedServiceManagers.add(serviceManager!!)
         } catch (e: IllegalStateException) {
           // Unwrap and throw the real service failure
@@ -239,7 +235,14 @@ internal class MiskTestExtension : BeforeEachCallback, AfterEachCallback {
   ) : BeforeEachCallback, AfterEachCallback {
 
     override fun afterEach(context: ExtensionContext) {
-      afterEachCallbacks.forEach { it.afterEach(context) }
+      try {
+        afterEachCallbacks.forEach { it.afterEach(context) }
+      } finally {
+        // Services of a cached injector keep running, so stop its collector retaining other tests' logs.
+        if (context.reuseInjector()) {
+          testFixtures.filterIsInstance<QueuedLogCollector>().forEach { it.pause() }
+        }
+      }
     }
 
     override fun beforeEach(context: ExtensionContext) {
