@@ -25,7 +25,9 @@ jobs:
       - name: Cache Hermit packages
         uses: actions/cache@v6.1.0
         with:
-          path: ~/.cache/hermit/pkg
+          path: |
+            ~/.cache/hermit/pkg/*
+            !~/.cache/hermit/pkg/hermit@*
           key: hermit-${{ runner.os }}-${{ steps.hermit-cache-key.outputs.hash }}
 
       - name: Hermit
