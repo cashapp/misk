@@ -21,7 +21,6 @@ constructor(
   override var requestHeaders: Headers = headersOf(),
   override var statusCode: Int = 200,
   override var networkStatusCode: Int = 200,
-  override val httpVersion: HttpVersion = HttpVersion.HTTP_1_1,
   val headersBuilder: Headers.Builder = Headers.Builder(),
   var sendTrailers: Boolean = false,
   val trailersBuilder: Headers.Builder = Headers.Builder(),
@@ -33,6 +32,9 @@ constructor(
 ) : HttpCall {
   // Add as a separate property to maintain backward compatibility
   override val requestReceivedTimestamp: Long = System.currentTimeMillis()
+
+  // Kept out of the constructor so callers compiled against older Misk stay binary compatible
+  override var httpVersion: HttpVersion = HttpVersion.HTTP_1_1
 
   override val responseHeaders: Headers
     get() = headersBuilder.build()
