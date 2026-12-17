@@ -188,8 +188,8 @@ internal class MiskTestExtension : BeforeEachCallback, AfterEachCallback {
                 e.addSuppressed(stopError)
               }
               injectedModules.invalidate(context.getSortedActionTestModules())
-              throw e
             }
+            throw e
           }
           runningServices.add(context.getSortedActionTestModules())
           if (context.reuseInjector()) startedServiceManagers.add(serviceManager!!)
