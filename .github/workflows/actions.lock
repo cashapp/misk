@@ -5,13 +5,16 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/Build.yml':
         - 'actions/checkout@v7.0.1'
+        - 'gradle/actions@v6.5.0'
         - 'mathieudutour/github-tag-action@v7.0.0'
         - 'mikepenz/action-junit-report@v6.7.1'
     '.github/workflows/Linting.yml':
         - 'actions/checkout@v7.0.1'
+        - 'gradle/actions@v6.5.0'
     '.github/workflows/Publish-Website.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-python@v7.1.0'
+        - 'gradle/actions@v6.5.0'
         - 'jamesives/github-pages-deploy-action@releases/v3'
 dependencies:
     'actions/checkout@v7.0.1':
@@ -24,6 +27,11 @@ dependencies:
         commit: 'sha1-6d4fd22b20465ccc0f7354476588e8df7c9ca0e0'
         owner_id: 44036562
         repo_id: 192625525
+    'gradle/actions@v6.5.0':
+        ref: 'v6.5.0'
+        commit: 'sha1-e8fca55a592a1b6a1217db26eec54c8faaf5aceb'
+        owner_id: 124156
+        repo_id: 743626948
     'jamesives/github-pages-deploy-action@releases/v3':
         ref: 'releases/v3'
         commit: 'sha1-132898c54c57c7cc6b80eb3a89968de8fc283505'
