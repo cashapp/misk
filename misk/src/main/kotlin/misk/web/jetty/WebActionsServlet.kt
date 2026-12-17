@@ -16,6 +16,7 @@ import misk.web.actions.WebAction
 import misk.web.actions.WebActionEntry
 import misk.web.actions.WebActionFactory
 import misk.web.mediatype.MediaTypes
+import misk.web.mediatype.matchesTypeAndSubtype
 import misk.web.metadata.webaction.WebActionMetadata
 import okhttp3.Headers
 import okhttp3.HttpUrl
@@ -275,12 +276,18 @@ internal fun HttpServletRequest.dispatchMechanism(): DispatchMechanism? {
   return when (method) {
     HttpMethod.GET.name,
     HttpMethod.HEAD.name -> DispatchMechanism.GET
-    HttpMethod.POST.name ->
-      when (contentType()) {
-        MediaTypes.APPLICATION_GRPC_MEDIA_TYPE,
-        MediaTypes.APPLICATION_GRPC_PROTOBUF_MEDIA_TYPE -> DispatchMechanism.GRPC
-        else -> DispatchMechanism.POST
+    HttpMethod.POST.name -> {
+      val contentType = contentType()
+      if (
+        contentType != null &&
+          (contentType.matchesTypeAndSubtype(MediaTypes.APPLICATION_GRPC_MEDIA_TYPE) ||
+            contentType.matchesTypeAndSubtype(MediaTypes.APPLICATION_GRPC_PROTOBUF_MEDIA_TYPE))
+      ) {
+        DispatchMechanism.GRPC
+      } else {
+        DispatchMechanism.POST
       }
+    }
 
     HttpMethod.PATCH.name -> DispatchMechanism.PATCH
     HttpMethod.PUT.name -> DispatchMechanism.PUT

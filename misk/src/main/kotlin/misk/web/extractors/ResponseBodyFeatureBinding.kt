@@ -22,6 +22,7 @@ import misk.web.actions.WebSocketListener
 import misk.web.interceptors.ResponseBodyMarshallerFactory
 import misk.web.marshal.Marshaller
 import misk.web.mediatype.MediaTypes
+import misk.web.mediatype.matchesTypeAndSubtype
 import misk.web.sse.ServerSentEvent
 
 internal class ResponseBodyFeatureBinding(
@@ -80,17 +81,15 @@ internal class ResponseBodyFeatureBinding(
     ): FeatureBinding? {
       if (action.dispatchMechanism == DispatchMechanism.GRPC && action.function.findAnnotation<Grpc>() == null)
         return null
-      if (
-        action.responseContentType != MediaTypes.SERVER_EVENT_STREAM_TYPE && action.returnType.classifier == Unit::class
-      )
-        return null
+      val isSse = action.responseContentType?.matchesTypeAndSubtype(MediaTypes.SERVER_EVENT_STREAM_TYPE) == true
+      if (!isSse && action.returnType.classifier == Unit::class) return null
       if (action.returnType.classifier == WebSocketListener::class) return null
 
       claimer.claimResponseBody()
 
       // If the action response type is 'text/event-stream' and the return type is Unit, then we expect a streaming
       // response parameter of type ResponseSink or SendChannel.
-      return if (action.responseContentType == MediaTypes.SERVER_EVENT_STREAM_TYPE) {
+      return if (isSse) {
         check(action.returnType.classifier == Unit::class) { "Actions using SSE should not have a return type" }
         val streamingResponseParam =
           action.parameters.singleOrNull { param ->
