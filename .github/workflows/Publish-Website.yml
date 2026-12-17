@@ -24,8 +24,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
         with:
-          # master deploys with GH_CLIPPY_TOKEN, so it builds without restored Gradle state.
-          cache-disabled: ${{ github.ref == 'refs/heads/master' }}
+          # master deploys with GH_CLIPPY_TOKEN, so it never restores Gradle state; it only saves it for PRs.
+          cache-write-only: ${{ github.ref == 'refs/heads/master' }}
           cache-provider: enhanced
           gradle-home-cache-excludes: caches/build-cache-1
 
