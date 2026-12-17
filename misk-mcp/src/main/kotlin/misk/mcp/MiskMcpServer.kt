@@ -10,6 +10,7 @@ import misk.mcp.config.McpServerConfig
 import misk.mcp.config.asIcon
 import misk.mcp.internal.McpDispatcher
 import misk.mcp.internal.McpToolAuthorizers
+import misk.mcp.internal.RequestStateCodec
 import misk.mcp.internal.UriTemplate
 import misk.mcp.protocol.EmptyJsonObject
 import misk.mcp.protocol.Implementation
@@ -72,6 +73,7 @@ internal constructor(
   internal val mcpMetrics: McpMetrics,
   private val caller: ActionScoped<MiskCaller?>,
   private val toolAuthorizers: McpToolAuthorizers = McpToolAuthorizers.NONE,
+  internal val requestStateCodec: RequestStateCodec? = null,
 ) {
   val serverInfo: Implementation =
     Implementation(
