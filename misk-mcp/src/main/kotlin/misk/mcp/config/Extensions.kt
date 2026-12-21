@@ -1,5 +1,6 @@
 package misk.mcp.config
 
+import io.modelcontextprotocol.kotlin.sdk.types.Icon
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities.Prompts
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities.Resources
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities.Tools
@@ -19,3 +20,14 @@ internal fun McpResourceConfig.asResources() = Resources(subscribe = subscribe, 
 
 /** Converts [McpToolConfig] to MCP server [Tools] capability. */
 internal fun McpToolConfig.asTools() = Tools(listChanged = list_changed)
+
+/** Converts [McpIconConfig] to MCP [Icon]. */
+internal fun McpIconConfig.asIcon(): Icon {
+  val parsedTheme =
+    theme?.let { value ->
+      requireNotNull(Icon.Theme.entries.find { it.name.equals(value, ignoreCase = true) }) {
+        "Unknown MCP icon theme '$value': expected 'light' or 'dark'"
+      }
+    }
+  return Icon(src = src, mimeType = mime_type, sizes = sizes.ifEmpty { null }, theme = parsedTheme)
+}

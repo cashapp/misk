@@ -42,7 +42,7 @@ internal constructor(
     val statusCode =
       when {
         alternativeActions.isEmpty() -> 404
-        alternativeActions.none { it.action.metadata.httpMethod == httpMethod } -> 405
+        alternativeActions.none { it.action.action.dispatchMechanism.method == httpMethod } -> 405
         else -> 415
       }
 
@@ -53,7 +53,12 @@ internal constructor(
     )
   }
 
-  /** Generates a message for a client that hints what may have been wrong with their request. */
+  /**
+   * Generates a message for a client that hints what may have been wrong with their request.
+   *
+   * Alternatives are described from [misk.Action] rather than [misk.web.BoundAction.metadata], which reflects over
+   * request and response types and can take seconds to build for large protos.
+   */
   private fun notFoundMessage(path: String, alternativeActions: List<BoundActionMatch>, httpCall: HttpCall) =
     buildString {
       append("Nothing found at /$path.\n\n")
@@ -69,11 +74,11 @@ internal constructor(
 
       for (element in alternativeActions) {
         append("\n")
-        val metadata = element.action.metadata
+        val action = element.action.action
         append("Alternative:\n")
-        append("${metadata.httpMethod} ${metadata.pathPattern}\n")
-        metadata.responseMediaType?.let { append("Accept: $it\n") }
-        for (requestContentType in metadata.requestMediaTypes) {
+        append("${action.dispatchMechanism.method} ${element.action.pathPattern}\n")
+        action.responseContentType?.let { append("Accept: $it\n") }
+        for (requestContentType in action.acceptedMediaRanges) {
           append("Content-Type: $requestContentType\n")
         }
       }

@@ -18,6 +18,7 @@ dependencies {
   implementation(libs.aws2Auth)
   implementation(libs.aws2Core)
   implementation(libs.aws2Regions)
+  implementation(libs.aws2RetriesSpi)
   implementation(project(":misk-aws-api"))
   implementation(project(":misk-service"))
 

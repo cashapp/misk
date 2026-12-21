@@ -23,10 +23,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Hermit
-        run: ./bin/hermit env -r >> $GITHUB_ENV
+        run: bash .github/workflows/activate-hermit.sh
 
       - name: Test
         run: npm install -g @misk/cli && miskweb ci-build -e
@@ -65,17 +65,17 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Hermit
-        run: ./bin/hermit env -r >> $GITHUB_ENV
+        run: bash .github/workflows/activate-hermit.sh
 
       - name: Test
         run: ${{ matrix.cmd }}
 
       - name: Publish Test Report
         if: ${{ always() }}
-        uses: mikepenz/action-junit-report@v6
+        uses: mikepenz/action-junit-report@v6.7.1
         with:
           check_name: Test Report - ${{ matrix.cmd }}
           job_name: Test - ${{ matrix.cmd }}
@@ -95,10 +95,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
 
       - name: Hermit
-        run: ./bin/hermit env -r >> $GITHUB_ENV
+        run: bash .github/workflows/activate-hermit.sh
 
       - name: Assign a version
         id: assign_version
@@ -118,7 +118,7 @@ jobs:
           gradle publishWispToMavenCentral --stacktrace --no-build-cache --no-configuration-cache --no-configure-on-demand
 
       - name: Tag Misk repo
-        uses: mathieudutour/github-tag-action@v7
+        uses: mathieudutour/github-tag-action@v7.0.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           custom_tag: ${{ steps.assign_version.outputs.version }}

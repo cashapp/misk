@@ -15,6 +15,16 @@ public abstract interface class misk/DelegatingService : com/google/common/util/
 	public abstract fun getService ()Lcom/google/common/util/concurrent/Service;
 }
 
+public abstract interface class misk/MiskApplicationListener {
+	public fun applicationStarted ()V
+	public fun applicationStopped ()V
+}
+
+public final class misk/MiskApplicationListener$DefaultImpls {
+	public static fun applicationStarted (Lmisk/MiskApplicationListener;)V
+	public static fun applicationStopped (Lmisk/MiskApplicationListener;)V
+}
+
 public final class misk/ReadyService : com/google/common/util/concurrent/AbstractIdleService {
 	public static final field Companion Lmisk/ReadyService$Companion;
 	public fun <init> ()V

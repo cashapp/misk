@@ -2,10 +2,12 @@ package misk.web.actions
 
 import com.squareup.moshi.Moshi
 import jakarta.inject.Inject
+import kotlin.reflect.jvm.isAccessible
 import misk.MiskTestingServiceModule
 import misk.inject.KAbstractModule
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
+import misk.web.BoundAction
 import misk.web.Get
 import misk.web.Post
 import misk.web.RequestBody
@@ -77,6 +79,17 @@ class NotFoundActionTest {
     val request = get("/unknown", plainTextMediaType)
     val response = httpClient.newCall(request).execute()
     assertThat(response.code).isEqualTo(404)
+    assertThat(response.body!!.source().readUtf8())
+      .isEqualTo(
+        """
+        |Nothing found at /unknown.
+        |
+        |Received:
+        |GET /unknown
+        |Accept: text/plain;charset=utf-8
+        |"""
+          .trimMargin()
+      )
   }
 
   @Test
@@ -189,6 +202,22 @@ class NotFoundActionTest {
         |"""
           .trimMargin()
       )
+  }
+
+  @Test
+  fun suggestingAlternativesDoesNotBuildActionMetadata() {
+    val wrongMethod = get("/echo", plainTextMediaType)
+    assertThat(httpClient.newCall(wrongMethod).execute().code).isEqualTo(405)
+    val wrongContentType = post("/echo", weirdMediaType, "hello")
+    assertThat(httpClient.newCall(wrongContentType).execute().code).isEqualTo(415)
+
+    val echoAction = webActionsServlet.boundActions.single { it.pathPattern.pattern == "/echo" }
+    assertThat(echoAction.isMetadataInitialized()).isFalse()
+  }
+
+  private fun BoundAction<*>.isMetadataInitialized(): Boolean {
+    val metadataProperty = this::metadata.apply { isAccessible = true }
+    return (metadataProperty.getDelegate() as Lazy<*>).isInitialized()
   }
 
   private fun head(path: String, acceptedMediaType: MediaType? = null): Request {

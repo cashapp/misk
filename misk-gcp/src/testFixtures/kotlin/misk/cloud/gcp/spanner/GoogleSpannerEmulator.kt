@@ -26,8 +26,8 @@ import com.google.common.util.concurrent.AbstractIdleService
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
 import misk.docker.withMiskDefaults
 import misk.testing.TestFixture
@@ -36,7 +36,21 @@ import mu.KotlinLogging
 @Singleton
 class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : AbstractIdleService(), TestFixture {
   private val server: SpannerServer
+
+  /**
+   * Built on first use, once the container is running. The SDK probes the emulator while it constructs a client, so
+   * building one in the constructor, before the container starts, fails every time.
+   */
+  private val lazyClient = lazy {
+    SpannerOptions.newBuilder()
+      .setCredentials(NoCredentials.getInstance())
+      .setEmulatorHost("${config.emulator.hostname}:${config.emulator.port}")
+      .setProjectId(config.project_id)
+      .build()
+      .service
+  }
   private val client: Spanner
+    get() = lazyClient.value
 
   private var containerId: String? = null
   private var containerIsRunning = false
@@ -45,13 +59,6 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : Abs
 
   init {
     server = SpannerServer(config = config)
-    client =
-      SpannerOptions.newBuilder()
-        .setCredentials(NoCredentials.getInstance())
-        .setEmulatorHost("${config.emulator.hostname}:${config.emulator.port}")
-        .setProjectId(config.project_id)
-        .build()
-        .service
 
     if (shouldStartServer()) {
       // We need to do this outside of the service start up because this takes a really long time
@@ -99,12 +106,16 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : Abs
     private const val HEALTH_CHECK_BACKOFF_BASE_MILLIS = 100L
     private const val HEALTH_CHECK_BACKOFF_MAX_MILLIS = 2_000L
 
-    fun pullImage() {
-      if (imagePulled.get()) {
-        return
-      }
+    fun pullImage() = pullImage(image)
+
+    /**
+     * Pulls [image] once per JVM. Tests use different emulator versions, so this tracks each image: a single flag let a
+     * pull of one version skip the pull of another, and starting that one then failed with "No such image".
+     */
+    private fun pullImage(image: String) {
+      if (image in pulledImages) return
       synchronized(this) {
-        if (imagePulled.get()) return
+        if (image in pulledImages) return
 
         val process =
           ProcessBuilder("bash", "-c", "docker pull $image")
@@ -119,17 +130,17 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : Abs
           )
         }
 
-        imagePulled.set(true)
+        pulledImages.add(image)
       }
     }
 
-    private val imagePulled = AtomicBoolean()
+    private val pulledImages: MutableSet<String> = ConcurrentHashMap.newKeySet()
   }
 
   /** Pulls a Docker container containing the Google Spanner emulator. */
   fun pullImage(imageVersion: String? = null) {
     image = fullImageName(imageVersion)
-    Companion.pullImage()
+    Companion.pullImage(image)
   }
 
   private fun doStart(imageVersion: String? = null) {
@@ -139,6 +150,7 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : Abs
       } else {
         image
       }
+    Companion.pullImage(image)
     val spannerGrpcPort = ExposedPort.tcp(server.config.emulator.port)
     val spannerHttpPort = ExposedPort.tcp(server.config.emulator.port + 10)
     val ports = Ports()
@@ -157,8 +169,9 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : Abs
         docker.removeContainerCmd(runningContainer.id).withForce(true).exec()
       } else if (runningContainer.image != image) {
         logger.info("Docker image does not match expected image. Force removing and restarting Docker container")
-        docker.killContainerCmd(runningContainer.id)
-        docker.removeContainerCmd(runningContainer.id)
+        // Neither command ran before, because a Docker command only executes on exec(). The old container then kept the
+        // name, and creating the new one failed with a name conflict.
+        docker.removeContainerCmd(runningContainer.id).withForce(true).exec()
       } else {
         logger.info("Using existing Spanner container named $containerName")
         stopContainerOnExit = false
@@ -254,7 +267,8 @@ class GoogleSpannerEmulator @Inject constructor(val config: SpannerConfig) : Abs
 
   /** Stops a Docker container running the Google Spanner emulator. */
   override fun shutDown() {
-    client.close()
+    // Do not build a client just to close it, which would also need an emulator that is no longer there.
+    if (lazyClient.isInitialized()) client.close()
     logger.info(
       "Leaving Spanner docker container running in the background. " +
         "If you need to kill it because you messed up migrations or something use:" +

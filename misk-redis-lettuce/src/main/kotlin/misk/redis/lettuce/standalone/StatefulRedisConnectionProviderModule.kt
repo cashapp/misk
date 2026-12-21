@@ -21,6 +21,7 @@ import misk.redis.lettuce.connectionProviderTypeLiteral
 import misk.redis.lettuce.metrics.RedisClientMetrics
 import misk.redis.lettuce.redisUri
 import misk.redis.lettuce.toBoundedPoolConfig
+import misk.redis.lettuce.withCredentials
 
 /**
  * Internal module for configuring and binding [StatefulRedisConnectionProvider]s.
@@ -51,6 +52,7 @@ internal class StatefulRedisConnectionProviderModule<K : Any, V : Any, T : State
   private val nodeConfig: RedisNodeConfig,
   private val codec: RedisCodec<K, V>,
   private val useSsl: Boolean,
+  private val username: String?,
   private val password: String?,
   private val annotation: Annotation?,
 ) : KAbstractModule() {
@@ -66,7 +68,7 @@ internal class StatefulRedisConnectionProviderModule<K : Any, V : Any, T : State
         withPort(port)
       }
       withSsl(useSsl)
-      password?.let { withPassword(password.toCharArray()) }
+      password?.let { withCredentials(username, password) }
     }
 
     val connectionProviderKey = connectionProviderType.toKey(annotation)

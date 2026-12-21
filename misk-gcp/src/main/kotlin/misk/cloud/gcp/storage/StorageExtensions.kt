@@ -18,7 +18,7 @@ fun BlobId.compareTo(other: BlobId): Int {
 }
 
 /** @return a list containing all of the elements in this page */
-fun <T> Page<T>.toList(): List<T> = values.asSequence().toList()
+fun <T : Any> Page<T>.toList(): List<T> = values.asSequence().toList()
 
 /** @return a list containing just the ids of the blobs in the page */
 val Page<Blob>.blobIds

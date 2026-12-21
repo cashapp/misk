@@ -62,6 +62,7 @@ class McpConfig @JvmOverloads constructor(servers: Map<String, McpServerConfig> 
  * @param prompts Configuration for prompt-related capabilities. See [McpPromptConfig].
  * @param resources Configuration for resource-related capabilities. See [McpResourceConfig].
  * @param tools Configuration for tool-related capabilities. See [McpToolConfig].
+ * @param icons Optional icons identifying this MCP server in client UIs. See [McpIconConfig].
  */
 data class McpServerConfig
 @JvmOverloads
@@ -71,6 +72,24 @@ constructor(
   val resources: McpResourceConfig = McpResourceConfig(),
   val tools: McpToolConfig = McpToolConfig(),
   val enforce_strict_capabilities: Boolean = false,
+  val icons: List<McpIconConfig> = emptyList(),
+) : Config
+
+/**
+ * Configuration for an icon representing an MCP server.
+ *
+ * @param src URI pointing to the icon resource (HTTP/HTTPS URL or `data:` URI).
+ * @param mime_type Optional MIME type override (for example `"image/png"` or `"image/svg+xml"`).
+ * @param sizes Optional size strings (`"48x48"`, `"any"` for scalable formats).
+ * @param theme Optional color theme hint (`"light"` or `"dark"`).
+ */
+data class McpIconConfig
+@JvmOverloads
+constructor(
+  val src: String,
+  val mime_type: String? = null,
+  val sizes: List<String> = emptyList(),
+  val theme: String? = null,
 ) : Config
 
 /**

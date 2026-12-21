@@ -818,6 +818,23 @@ public final class misk/security/authz/AccessAnnotationEntry {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class misk/security/authz/AccessAnnotationPolicy {
+	public static final field Companion Lmisk/security/authz/AccessAnnotationPolicy$Companion;
+	public fun <init> (Ljava/util/List;Ljava/util/Set;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/Set;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getAllowAnyService ()Z
+	public final fun getAllowAnyUser ()Z
+	public final fun getAllowedCapabilities ()Ljava/util/Set;
+	public final fun getAllowedServices ()Ljava/util/Set;
+	public final fun getDeniesAll ()Z
+	public final fun getEntries ()Ljava/util/List;
+	public final fun isAuthorized (Lmisk/MiskCaller;)Z
+}
+
+public final class misk/security/authz/AccessAnnotationPolicy$Companion {
+	public final fun entriesFor (Ljava/util/List;Ljava/util/Collection;)Ljava/util/List;
+}
+
 public final class misk/security/authz/AccessControlModule : misk/scope/ActionScopedProviderModule {
 	public fun <init> ()V
 	public fun configureProviders ()V
@@ -825,7 +842,7 @@ public final class misk/security/authz/AccessControlModule : misk/scope/ActionSc
 
 public final class misk/security/authz/AccessInterceptor : misk/ApplicationInterceptor {
 	public static final field Companion Lmisk/security/authz/AccessInterceptor$Companion;
-	public synthetic fun <init> (Ljava/util/Set;Ljava/util/Set;Lmisk/scope/ActionScoped;ZLjava/util/Set;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lmisk/security/authz/AccessAnnotationPolicy;Lmisk/scope/ActionScoped;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getAllowedCapabilities ()Ljava/util/Set;
 	public final fun getAllowedServices ()Ljava/util/Set;
 	public fun intercept (Lmisk/Chain;)Ljava/lang/Object;

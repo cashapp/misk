@@ -238,6 +238,20 @@ internal class JsonSchemaExtensionsTest {
 
   @Serializable data class SealedObject(val fruits: List<Fruit>)
 
+  @Serializable private sealed interface Selection
+
+  @Serializable
+  @SerialName("named")
+  private data class NamedSelection(val name: String, val alias: String?, val enabled: Boolean = true) : Selection
+
+  @Serializable @SerialName("empty") private data object EmptySelection : Selection
+
+  @Serializable private sealed interface SingleSelection
+
+  @Serializable
+  @SerialName("default")
+  private data class DefaultSelection(val enabled: Boolean = true) : SingleSelection
+
   @Test
   fun `generateJsonSchema handles primitive types correctly`() {
     val schema = generateJsonSchema<PrimitiveObject>()
@@ -1113,6 +1127,7 @@ internal class JsonSchemaExtensionsTest {
     assertTrue(appleProperties.containsKey("type"))
     assertTrue(appleProperties.containsKey("variety"))
     assertTrue(appleProperties.containsKey("radius"))
+    assertEquals(setOf("type", "variety", "radius"), appleVariant.requiredFields().toSet())
 
     val appleVarietyField = appleProperties["variety"] as JsonObject
     assertEquals(JsonPrimitive("string"), appleVarietyField["type"])
@@ -1135,6 +1150,7 @@ internal class JsonSchemaExtensionsTest {
     assertTrue(bananaProperties.containsKey("type"))
     assertTrue(bananaProperties.containsKey("length"))
     assertTrue(bananaProperties.containsKey("ripeness"))
+    assertEquals(setOf("type", "length", "ripeness"), bananaVariant.requiredFields().toSet())
 
     val bananaLengthField = bananaProperties["length"] as JsonObject
     assertEquals(JsonPrimitive("integer"), bananaLengthField["type"])
@@ -1158,6 +1174,7 @@ internal class JsonSchemaExtensionsTest {
     assertTrue(orangeProperties.containsKey("type"))
     assertTrue(orangeProperties.containsKey("variety"))
     assertTrue(orangeProperties.containsKey("radius"))
+    assertEquals(setOf("type", "variety", "radius"), orangeVariant.requiredFields().toSet())
 
     val orangeVarietyField = orangeProperties["variety"] as JsonObject
     assertEquals(JsonPrimitive("string"), orangeVarietyField["type"])
@@ -1169,4 +1186,29 @@ internal class JsonSchemaExtensionsTest {
     val requiredFields = required.map { (it as JsonPrimitive).content }.toSet()
     assertEquals(setOf("fruits"), requiredFields)
   }
+
+  @Test
+  fun `only the discriminator and required fields are required for polymorphic objects`() {
+    val variants =
+      (generateJsonSchema<Selection>()["oneOf"] as JsonArray)
+        .map { it as JsonObject }
+        .associateBy { variant ->
+          val properties = variant["properties"] as JsonObject
+          val discriminator = properties["type"] as JsonObject
+          (discriminator["const"] as JsonPrimitive).content
+        }
+
+    assertEquals(listOf("type", "name"), variants.getValue("named").requiredFields())
+    assertEquals(listOf("type"), variants.getValue("empty").requiredFields())
+  }
+
+  @Test
+  fun `a single subtype with defaulted fields still requires the discriminator`() {
+    val onlyVariant = (generateJsonSchema<SingleSelection>()["oneOf"] as JsonArray).single() as JsonObject
+
+    assertEquals(listOf("type"), onlyVariant.requiredFields())
+  }
+
+  private fun JsonObject.requiredFields(): List<String> =
+    (getValue("required") as JsonArray).map { (it as JsonPrimitive).content }
 }
