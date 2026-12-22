@@ -63,7 +63,7 @@ constructor(
   val messages: List<PromptMessage>,
   val description: String? = null,
   @SerialName("_meta") val meta: JsonObject? = null,
-)
+) : PromptResponse
 
 @Serializable
 data class ListPromptsRequest @JvmOverloads constructor(val params: PaginatedRequestParams? = null) {

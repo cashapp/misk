@@ -92,7 +92,7 @@ constructor(
   val isError: Boolean? = null,
   val structuredContent: JsonElement? = null,
   @SerialName("_meta") val meta: JsonObject? = null,
-) {
+) : ToolResponse {
   companion object {
     fun success(content: String, meta: JsonObject? = null) =
       CallToolResult(content = listOf(TextContent(content)), isError = false, meta = meta)
