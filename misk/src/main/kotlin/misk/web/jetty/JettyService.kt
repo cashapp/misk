@@ -43,7 +43,6 @@ import org.eclipse.jetty.http2.server.HTTP2ServerConnectionFactory
 import org.eclipse.jetty.io.ConnectionStatistics
 import org.eclipse.jetty.server.ConnectionFactory
 import org.eclipse.jetty.server.Connector
-import org.eclipse.jetty.server.Handler
 import org.eclipse.jetty.server.HttpConfiguration
 import org.eclipse.jetty.server.HttpConnectionFactory
 import org.eclipse.jetty.server.NetworkConnector
@@ -334,8 +333,7 @@ internal constructor(
     JettyWebSocketServletContainerInitializer.configure(servletContextHandler, null)
     server.addManaged(servletContextHandler)
 
-    val handlers = Handler.Sequence().apply { addHandler(servletContextHandler) }
-    statisticsHandler.handler = handlers
+    statisticsHandler.handler = gzipHandler
     statisticsHandler.server = server
 
     // Kubernetes sends a SIG_TERM and gives us 30 seconds to stop gracefully.
@@ -352,7 +350,10 @@ internal constructor(
       // GET is enabled by default for gzipHandler.
       gzipHandler.addExcludedMethods("GET", "POST")
     }
-    servletContextHandler.insertHandler(gzipHandler)
+    // Wrap the context instead of inserting GzipHandler into it. The ee9 context gives its servlets the request
+    // it received, so an inserted GzipHandler can't strip its "--gzip" ETag suffix from If-None-Match, and
+    // conditional GETs of gzipped responses never match.
+    gzipHandler.setHandler(servletContextHandler)
 
     server.handler = statisticsHandler
 
