@@ -9,13 +9,13 @@ import io.opentelemetry.api.metrics.LongCounter
 import io.opentelemetry.api.metrics.LongUpDownCounter
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import misk.web.jetty.JnrUnixSocketConnector
 import org.eclipse.jetty.io.Connection
 import org.eclipse.jetty.io.EndPoint
 import org.eclipse.jetty.server.Connector
 import org.eclipse.jetty.server.ServerConnector
 import org.eclipse.jetty.server.handler.StatisticsHandler
 import org.eclipse.jetty.unixdomain.server.UnixDomainServerConnector
-import org.eclipse.jetty.unixsocket.server.UnixSocketConnector
 
 private const val REFRESH_INTERVAL_MS = 500L
 
@@ -153,11 +153,13 @@ constructor(
     Scheduler.newFixedRateSchedule(REFRESH_INTERVAL_MS, REFRESH_INTERVAL_MS, TimeUnit.MILLISECONDS)
 }
 
-/** Misk binds filesystem sockets with [UnixDomainServerConnector] and abstract sockets with [UnixSocketConnector]. */
+/**
+ * Misk binds filesystem sockets with [UnixDomainServerConnector] and abstract sockets with [JnrUnixSocketConnector].
+ */
 private fun Connector.unixDomainSocketPath(): String? =
   when (this) {
     is UnixDomainServerConnector -> unixDomainPath?.toString()
-    is UnixSocketConnector -> unixSocket
+    is JnrUnixSocketConnector -> unixSocket
     else -> null
   }
 
