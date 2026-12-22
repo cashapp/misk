@@ -1,5 +1,6 @@
 package misk.web.jetty
 
+import java.net.HttpURLConnection
 import java.util.ArrayDeque
 import misk.web.BoundAction
 import misk.web.DispatchMechanism
@@ -169,8 +170,17 @@ internal class JettyWebSocket(val request: JettyServerUpgradeRequest, val respon
       val candidateActions =
         boundActions.mapNotNull { it.match(DispatchMechanism.WEBSOCKET, null, listOf(), httpCall.url) }
 
-      val bestAction = candidateActions.sorted().firstOrNull() ?: return null
+      val bestAction = candidateActions.sorted().firstOrNull()
+      if (bestAction == null) {
+        // Jetty 11 answered a declined upgrade with a 503. Jetty 12 sends the current status, which defaults to 200.
+        response.statusCode = HttpURLConnection.HTTP_UNAVAILABLE
+        return null
+      }
       bestAction.action.scopeAndHandle(request.httpServletRequest, httpCall, bestAction.pathMatcher)
+
+      // Jetty 12 upgrades whenever we return a web socket, whatever the status. Jetty 11 only upgraded a 200. Decline
+      // rejected calls, such as a 401 from access control, so clients get the error instead of an open connection.
+      if (response.statusCode != HttpURLConnection.HTTP_OK) return null
       return realWebSocket.adapter
     }
   }
