@@ -18,7 +18,7 @@ export interface MiskWebActionDefinition {
   types: MiskObjectTypes;
   returnTypes?: MiskObjectTypes;
   requestMediaTypes: string[];
-  responseMediaType: string;
+  responseMediaType?: string | null;
   allowedServices: string[];
   allowedCapabilities: string[];
 }
