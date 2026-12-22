@@ -86,13 +86,6 @@ Configure your MCP server in your application's YAML configuration:
 mcp:
   my_server:
     version: "1.0.0"
-    prompts:
-      list_changed: false
-    resources:
-      subscribe: false       # Enable resource update notifications (default: false)
-      list_changed: false
-    tools:
-      list_changed: false
     icons:
       - src: "https://example.com/icon.png"
         mime_type: "image/png"
@@ -101,14 +94,11 @@ mcp:
         theme: "light"
 ```
 
-**Note**: Currently, only a single server configuration is supported. The configuration must contain exactly one server entry.
-
 ### Configuration Options
 
 - **version**: Server version reported to clients (semantic versioning recommended)
-- **resources.subscribe**: Enable resource update notifications (default: false)
-- **list_changed**: Whether dynamic registration is supported (default: false, not currently implemented)
-  See [Tool Access Control](#tool-access-control)
+- **prompts**, **resources**, **tools** and **enforce_strict_capabilities**: deprecated and ignored. The server
+  registers features statically, so it never sends list-changed or resource-update notifications.
 - **icons**: Optional list of icons identifying the server (`src` required; `mime_type`, `sizes`, and `theme` (`"light"` or `"dark"`) optional)
 
 ## WebAction Scoping Best Practices
@@ -433,12 +423,10 @@ multibind<McpToolAuthorizer.Factory>().to<RequiresAllFactory>()
 - `tools/list` lists every tool. Calling one the caller is not authorized for fails, before its arguments are decoded,
   with a `Not authorized to call tool <name>` tool error, and records the `Unauthorized` outcome on
   `mcp_tool_handler_latency`.
-- The caller is captured when the session opens: per StreamableHTTP request, or once per WebSocket connection. A
-  WebSocket connection keeps the caller's capabilities from when it opened, so revoking a capability takes effect only
-  when the client reconnects. Prefer StreamableHTTP if revocations must apply immediately.
-- Authorizers are created once, with the first server, so a factory that throws fails every request to that server.
-  Tool names must be unique.
-- Tools added at runtime with `MiskMcpServer.addTool` have no authorizers.
+- Each request runs in the web action's scope, so authorizers see that request's caller. A tool that no authorizer
+  restricts never resolves the caller.
+- Authorizers are created once, when the server is built at startup, so a factory that throws fails startup. Tool names
+  must be unique.
 
 #### Working with ToolResult
 
@@ -696,6 +684,27 @@ class MyMcpTest {
     assertEquals(18.5, structuredResult.result.temperature)
     assertEquals(65, structuredResult.result.humidity)
     assertFalse(structuredResult.isError)
+  }
+}
+```
+
+### End-to-end tests
+
+`McpTestClient`, in misk-mcp's test fixtures, calls your `@McpPost` endpoint over Streamable HTTP. It speaks the
+modern protocol by default; pass a 2025-x `protocolVersion` to test legacy clients, which open with `initialize`.
+
+```kotlin
+@MiskTest(startService = true)
+class MyMcpEndpointTest {
+  @Inject lateinit var jettyService: JettyService
+
+  @Test
+  fun callsCalculator() = runBlocking {
+    val client = McpTestClient(OkHttpClient(), jettyService.httpServerUrl.resolve("/mcp")!!)
+
+    val result = client.callTool("calculator", mapOf("operator" to "add", "a" to 5.0, "b" to 3.0))
+
+    assertEquals("Result: 8.0", (result.content.single() as TextContent).text)
   }
 }
 ```

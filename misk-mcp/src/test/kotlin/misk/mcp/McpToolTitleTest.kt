@@ -2,10 +2,10 @@
 
 package misk.mcp
 
-import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import kotlin.test.assertEquals
 import kotlinx.serialization.Serializable
 import misk.annotation.ExperimentalMiskApi
+import misk.mcp.protocol.TextContent
 import org.junit.jupiter.api.Test
 
 class McpToolTitleTest {

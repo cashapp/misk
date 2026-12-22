@@ -29,6 +29,7 @@ import misk.metrics.v2.Metrics
  * - [ToolCallOutcome.Error]: Tool executed but returned an error result (isError=true)
  * - [ToolCallOutcome.Unauthorized]: The caller was not authorized to call the tool, so its handler did not run
  * - [ToolCallOutcome.Exception]: Tool execution threw an unhandled exception
+ * - [ToolCallOutcome.Cancelled]: The request was cancelled, as when the client went away, while the tool ran
  *
  * ## Usage
  *
@@ -88,7 +89,7 @@ internal class McpMetrics @Inject internal constructor(metrics: Metrics) {
    * @param serverName The name of the MCP server instance
    * @param version The version of the MCP server instance
    * @param toolName The name of the executed tool
-   * @param outcome The execution outcome (Success, Error, Unauthorized, or Exception)
+   * @param outcome The execution outcome (Success, Error, Unauthorized, Exception or Cancelled)
    */
   fun mcpToolHandlerLatency(
     duration: Duration,
@@ -108,6 +109,8 @@ internal class McpMetrics @Inject internal constructor(metrics: Metrics) {
    * These outcomes help categorize tool executions for monitoring and alerting:
    * - Use [Success] and [Error] rates to monitor business logic health
    * - Use [Exception] rate to monitor system-level issues and bugs
+   * - [Cancelled] counts calls that ended because the request was cancelled, as when the client went away. It isn't a
+   *   tool failure, so leave it out of error alerts.
    */
   enum class ToolCallOutcome {
     /** Tool executed successfully and returned a valid result */
@@ -119,7 +122,10 @@ internal class McpMetrics @Inject internal constructor(metrics: Metrics) {
     /** The caller was not authorized to call the tool, so its handler did not run */
     Unauthorized,
 
-    /** Tool execution threw an unhandled exception */
+    /** Tool execution threw an unhandled exception, including a timeout of its own */
     Exception,
+
+    /** The request was cancelled while the tool ran */
+    Cancelled,
   }
 }
