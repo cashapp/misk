@@ -1,0 +1,13 @@
+$dokka.format:gfm-v1
+$dokka.linkExtension:md
+$dokka.location:misk.opentelemetry////PointingToDeclaration/misk-opentelemetry/misk.opentelemetry/index.md
+$dokka.location:misk.opentelemetry//initializeOpenTelemetrySdk/#kotlin.String?#kotlin.Function1[io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdkBuilder,kotlin.Unit]#kotlin.Function1[io.opentelemetry.sdk.autoconfigure.spi.ConfigProperties,kotlin.Unit]#java.time.Duration/PointingToDeclaration/misk-opentelemetry/misk.opentelemetry/initialize-open-telemetry-sdk.md
+$dokka.location:misk.opentelemetry//isOtlpMetricExportFailure/#kotlin.String?#kotlin.String?#kotlin.Throwable?/PointingToDeclaration/misk-opentelemetry/misk.opentelemetry/is-otlp-metric-export-failure.md
+$dokka.location:misk.opentelemetry//isOtlpMetricsExporterSelected/#kotlin.String?/PointingToDeclaration/misk-opentelemetry/misk.opentelemetry/is-otlp-metrics-exporter-selected.md
+$dokka.location:misk.opentelemetry//openTelemetryMetricsExporting/#/PointingToDeclaration/misk-opentelemetry/misk.opentelemetry/open-telemetry-metrics-exporting.md
+$dokka.location:misk.opentelemetry//openTelemetryMetricsExporting/#kotlin.String?#kotlin.String?/PointingToDeclaration/misk-opentelemetry/misk.opentelemetry/open-telemetry-metrics-exporting.md
+$dokka.location:misk.opentelemetry//openTelemetrySdkBuilder/#kotlin.String?/PointingToDeclaration/misk-opentelemetry/misk.opentelemetry/open-telemetry-sdk-builder.md
+$dokka.location:misk.opentelemetry//openTelemetrySdkEnabled/#kotlin.String?/PointingToDeclaration/misk-opentelemetry/misk.opentelemetry/open-telemetry-sdk-enabled.md
+$dokka.location:misk.opentelemetry/OpenTelemetryModule///PointingToDeclaration/misk-opentelemetry/misk.opentelemetry/-open-telemetry-module/index.md
+$dokka.location:misk.opentelemetry/OpenTelemetryModule/OpenTelemetryModule/#io.opentelemetry.api.OpenTelemetry/PointingToDeclaration/misk-opentelemetry/misk.opentelemetry/-open-telemetry-module/-open-telemetry-module.md
+misk.opentelemetry
