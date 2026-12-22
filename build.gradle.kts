@@ -1,3 +1,5 @@
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.KotlinJvm
 import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.extensions.FailOnSeverity
@@ -420,6 +422,11 @@ subprojects {
       }
     }
     configure<MavenPublishBaseExtension> {
+      if (group == "app.cash.wisp") {
+        // Maven Central requires a javadoc jar and limits how much each namespace can publish per month. Generated docs
+        // are about 95% of a Wisp release, so publish empty javadoc jars. The API docs are on the project website.
+        configure(KotlinJvm(javadocJar = JavadocJar.Empty()))
+      }
       pom {
         description.set("Open source application container in Kotlin")
         name.set(project.name)
