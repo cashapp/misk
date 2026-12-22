@@ -44,6 +44,9 @@ internal class RequestBodyFeatureBinding(
       } catch (e: IOException) {
         throw RequestBodyException(e)
       }
+    if (value == null && !parameter.type.isMarkedNullable) {
+      throw BadRequestException("Request body must not be null")
+    }
     subject.setParameter(parameter, value)
   }
 
