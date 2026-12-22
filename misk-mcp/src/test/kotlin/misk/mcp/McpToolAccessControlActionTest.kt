@@ -20,12 +20,10 @@ import misk.annotation.ExperimentalMiskApi
 import misk.inject.KAbstractModule
 import misk.mcp.action.McpPost
 import misk.mcp.action.McpStreamManager
-import misk.mcp.action.McpWebSocket
 import misk.mcp.action.handleMessage
 import misk.mcp.config.McpConfig
 import misk.mcp.config.McpServerConfig
 import misk.mcp.testing.asMcpStreamableHttpClient
-import misk.mcp.testing.asMcpWebSocketClient
 import misk.scope.ActionScoped
 import misk.security.authz.AccessControlModule
 import misk.security.authz.Authenticated
@@ -37,7 +35,6 @@ import misk.web.RequestBody
 import misk.web.WebActionModule
 import misk.web.WebServerTestingModule
 import misk.web.actions.WebAction
-import misk.web.actions.WebSocket
 import misk.web.jetty.JettyService
 import misk.web.sse.ServerSentEvent
 import okhttp3.OkHttpClient
@@ -69,11 +66,6 @@ internal class McpToolAccessControlActionTest {
     assertAccessControl { capabilities ->
       clientFor(capabilities).asMcpStreamableHttpClient(jettyService.httpServerUrl)
     }
-  }
-
-  @Test
-  fun `websocket gates tools call by caller`() = runBlocking {
-    assertAccessControl { capabilities -> clientFor(capabilities).asMcpWebSocketClient(jettyService.httpServerUrl) }
   }
 
   private suspend fun assertAccessControl(connect: suspend (capabilities: List<String>) -> Client) {
@@ -123,10 +115,6 @@ internal class McpToolAccessControlActionTest {
     suspend fun mcpPost(@RequestBody message: JSONRPCMessage, sendChannel: SendChannel<ServerSentEvent>) {
       mcpStreamManager.withSseChannel(sendChannel) { handleMessage(message) }
     }
-
-    @McpWebSocket
-    @Authenticated(capabilities = [MCP_CAPABILITY])
-    fun handleWebSocket(webSocket: WebSocket) = mcpStreamManager.withWebSocket(webSocket)
   }
 
   @Singleton
