@@ -38,6 +38,7 @@ import misk.web.interceptors.BeforeContentEncoding
 import misk.web.interceptors.ForContentEncoding
 import misk.web.mediatype.MediaRange
 import misk.web.mediatype.MediaTypes
+import misk.web.mediatype.matchesTypeAndSubtype
 import okhttp3.MediaType.Companion.toMediaType
 
 @Singleton
@@ -219,10 +220,10 @@ constructor(
     }
 
     var jsonVariant = action
-    if (action.acceptedMediaRanges == protobufMediaRanges) {
+    if (action.acceptedMediaRanges.singleOrNull()?.matchesTypeAndSubtype(protobufMediaType) == true) {
       jsonVariant = jsonVariant.copy(acceptedMediaRanges = jsonMediaRanges)
     }
-    if (action.responseContentType == protobufMediaType) {
+    if (action.responseContentType?.matchesTypeAndSubtype(protobufMediaType) == true) {
       jsonVariant = jsonVariant.copy(responseContentType = jsonMediaType)
     }
 
