@@ -3,6 +3,8 @@ package misk.aws2.sqs.jobqueue
 import jakarta.inject.Inject
 import java.time.Duration
 import java.util.concurrent.TimeUnit
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import misk.aws2.sqs.jobqueue.config.SqsConfig
 import misk.aws2.sqs.jobqueue.config.SqsQueueConfig
@@ -18,13 +20,12 @@ import misk.testing.MiskExternalDependency
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
 import misk.testing.TestFixture
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import software.amazon.awssdk.services.sqs.model.CreateQueueRequest
 import software.amazon.awssdk.services.sqs.model.QueueAttributeName
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
+// The sqs switch starts off. Turn it on only in tests that need it. Turning it on and then off lets the
+// subscriber start a long poll in between, and that poll still receives a message enqueued after the switch is off.
 @MiskTest(startService = true)
 class SqsAsyncSwitchTest {
   @MiskExternalDependency private val dockerSqs = DockerSqs
@@ -57,16 +58,13 @@ class SqsAsyncSwitchTest {
     }
   }
 
-  @BeforeEach
-  fun setUp() {
-    fakeSwitch.enabledKeys.add("sqs")
-  }
-
   @Test
   fun `messages are handled when sqs is enabled`() = runTest {
     val queueName = QueueName("test-queue-1")
     val handler = handlers[queueName] as ExampleHandler
     handler.resetCounter(1)
+
+    fakeSwitch.enabledKeys.add("sqs")
 
     jobEnqueuer.enqueue(
       queueName = queueName,
@@ -86,8 +84,6 @@ class SqsAsyncSwitchTest {
     val handler = handlers[queueName] as ExampleHandler
     handler.resetCounter(1)
 
-    fakeSwitch.enabledKeys.remove("sqs")
-
     jobEnqueuer.enqueue(
       queueName = queueName,
       body = "disabled_message",
@@ -106,8 +102,6 @@ class SqsAsyncSwitchTest {
     val queueName = QueueName("test-queue-1")
     val handler = handlers[queueName] as ExampleHandler
     handler.resetCounter(1)
-
-    fakeSwitch.enabledKeys.remove("sqs")
 
     jobEnqueuer.enqueue(
       queueName = queueName,
