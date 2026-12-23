@@ -12,6 +12,7 @@ import misk.web.DispatchMechanism
 import misk.web.ServletHttpCall
 import misk.web.SocketAddress
 import misk.web.WebConfig
+import misk.web.acceptsAllMedia
 import misk.web.actions.WebAction
 import misk.web.actions.WebActionEntry
 import misk.web.actions.WebActionFactory
@@ -146,12 +147,19 @@ constructor(
           responseBody = responseBody,
         )
 
-      val requestContentType = httpCall.contentType()
+      val rawContentType = httpCall.requestHeaders["Content-Type"]
+      val requestContentType = rawContentType?.toMediaTypeOrNull()
+      // An unparseable Content-Type is not an absent header. Don't let it select an action that
+      // declared a specific media type. Wildcard actions, including NotFoundAction, still match.
+      val malformedContentType = rawContentType != null && requestContentType == null
       val requestAccepts = httpCall.accepts()
 
       val candidateActions =
-        boundActions.mapNotNull {
-          it.match(httpCall.dispatchMechanism, requestContentType, requestAccepts, httpCall.url)
+        boundActions.mapNotNull { boundAction ->
+          if (malformedContentType && !boundAction.action.acceptedMediaRanges.acceptsAllMedia()) {
+            return@mapNotNull null
+          }
+          boundAction.match(httpCall.dispatchMechanism, requestContentType, requestAccepts, httpCall.url)
         }
       val bestAction = candidateActions.minOrNull()
 
