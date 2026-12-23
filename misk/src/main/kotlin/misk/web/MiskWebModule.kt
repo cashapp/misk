@@ -79,6 +79,7 @@ import misk.web.interceptors.ForContentEncoding
 import misk.web.interceptors.GunzipRequestBodyInterceptor
 import misk.web.interceptors.InternalErrorInterceptorFactory
 import misk.web.interceptors.MetricsInterceptor
+import misk.web.interceptors.NosniffInterceptor
 import misk.web.interceptors.RebalancingInterceptor
 import misk.web.interceptors.RequestBodyLoggingInterceptor
 import misk.web.interceptors.RequestLogContextInterceptor
@@ -243,6 +244,9 @@ constructor(private val config: WebConfig, private val jettyDependsOn: List<Key<
 
     // Adds CSP Interceptor
     multibind<NetworkInterceptor.Factory>(MiskDefault::class).to<ContentSecurityPolicyInterceptor.Factory>()
+
+    // Browsers must not sniff a body whose Content-Type is absent or was a media range.
+    multibind<NetworkInterceptor.Factory>(MiskDefault::class).to<NosniffInterceptor.Factory>()
 
     // Optionally log request and response body
     multibind<ApplicationInterceptor.Factory>(MiskDefault::class).to<RequestBodyLoggingInterceptor.Factory>()

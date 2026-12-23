@@ -211,12 +211,14 @@ constructor(
       }
     }
     response.addHeader("Content-Type", MediaTypes.TEXT_PLAIN_UTF8)
+    response.addHeader("X-Content-Type-Options", "nosniff")
     response.writer.close()
   }
 
   private fun sendNotFound(request: HttpServletRequest, response: HttpServletResponse, responseBody: BufferedSink) {
     response.status = HttpURLConnection.HTTP_NOT_FOUND
     response.addHeader("Content-Type", MediaTypes.TEXT_PLAIN_UTF8)
+    response.addHeader("X-Content-Type-Options", "nosniff")
     responseBody.writeUtf8("Nothing found at ${request.method} ${request.httpUrl()}")
     responseBody.close()
   }
