@@ -70,6 +70,12 @@ jobs:
       - name: Hermit
         run: bash .github/workflows/activate-hermit.sh
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6.5.0
+        with:
+          cache-provider: enhanced
+          gradle-home-cache-excludes: caches/build-cache-1
+
       - name: Test
         run: ${{ matrix.cmd }}
 
