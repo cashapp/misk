@@ -14,6 +14,8 @@ import com.netflix.concurrency.limits.limit.VegasLimit
 import com.netflix.concurrency.limits.limiter.SimpleLimiter
 import jakarta.inject.Singleton
 import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import misk.Action
 import misk.inject.KAbstractModule
 import misk.web.ConcurrencyLimiterConfig
@@ -38,7 +40,11 @@ class ConcurrencyLimitsModule(private val config: ConcurrencyLimiterConfig) : KA
      */
     object : ConcurrencyLimiterFactory {
       override fun create(action: Action): Limiter<String>? =
-        SimpleLimiter.Builder().clock { clock.millis() }.named(action.name).limit(limit.get()).build()
+        SimpleLimiter.Builder()
+          .nanoClock { Duration.between(Instant.EPOCH, clock.instant()).toNanos() }
+          .named(action.name)
+          .limit(limit.get())
+          .build()
     }
 
   @Provides
