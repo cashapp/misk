@@ -17,8 +17,38 @@ env:
   TERM: dumb
 
 jobs:
+  # The merge queue fast-forwards master to the exact commit it tested, so a push build of that
+  # commit would repeat the same tests. Direct pushes still run them.
+  merge-queue:
+    name: Check Merge Queue Result
+    if: ${{ github.event_name == 'push' }}
+    runs-on: [ubuntu-latest]
+    permissions:
+      actions: read
+    outputs:
+      tested: ${{ steps.check.outputs.tested }}
+
+    steps:
+      - name: Check for a successful merge_group build of this commit
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/Build.yml/runs?event=merge_group&status=success&head_sha=${GITHUB_SHA}" --jq '.total_count'); then
+            echo "::warning::Could not look up merge_group builds; running tests."
+            count=0
+          fi
+          if [ "$count" -gt 0 ]; then
+            echo "Build passed in the merge queue for ${GITHUB_SHA}; skipping tests."
+            echo "tested=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tested=false" >> "$GITHUB_OUTPUT"
+          fi
+
   js:
     name: Test JS
+    needs: [merge-queue]
+    if: ${{ !cancelled() && needs.merge-queue.outputs.tested != 'true' }}
     runs-on: [ubuntu-latest]
 
     steps:
@@ -33,6 +63,8 @@ jobs:
 
   jvm:
     name: Test JVM
+    needs: [merge-queue]
+    if: ${{ !cancelled() && needs.merge-queue.outputs.tested != 'true' }}
     runs-on: [ubuntu-latest]
 
     services:
@@ -84,8 +116,16 @@ jobs:
 
   publish:
     name: Publish
-    if: ${{ github.ref == 'refs/heads/master' && github.repository == 'cashapp/misk' }}
-    needs: [js, jvm]
+    if: >-
+      ${{
+        !cancelled() &&
+        github.ref == 'refs/heads/master' && github.repository == 'cashapp/misk' &&
+        (
+          (needs.js.result == 'success' && needs.jvm.result == 'success') ||
+          (needs.merge-queue.outputs.tested == 'true' && needs.js.result == 'skipped' && needs.jvm.result == 'skipped')
+        )
+      }}
+    needs: [merge-queue, js, jvm]
     runs-on: [ubuntu-latest]
     env:
       ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.SONATYPE_CENTRAL_USERNAME }}
