@@ -9,6 +9,10 @@ on:
     paths-ignore:
       - "docs/**"
       - "*.md"
+  # Releases run on weekdays at 13:00 UTC, or on demand from the Actions tab.
+  schedule:
+    - cron: "0 13 * * 1-5"
+  workflow_dispatch:
 
 env:
   ENVIRONMENT: TESTING
@@ -84,7 +88,7 @@ jobs:
 
   publish:
     name: Publish
-    if: ${{ github.ref == 'refs/heads/master' && github.repository == 'cashapp/misk' }}
+    if: ${{ github.event_name != 'push' && github.ref == 'refs/heads/master' && github.repository == 'cashapp/misk' }}
     needs: [js, jvm]
     runs-on: [ubuntu-latest]
     env:
@@ -110,14 +114,20 @@ jobs:
           echo "VERSION_NAME=$VERSION" >> gradle.properties
           cat gradle.properties
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # The version comes from the commit, so an existing tag means there is nothing new to release.
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION"; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Publish the artifacts
+        if: ${{ steps.assign_version.outputs.released != 'true' }}
         run: |
           # disable caching since it breaks publishing to Maven Central
           gradle publishMiskToMavenCentral --stacktrace --no-build-cache --no-configuration-cache --no-configure-on-demand
           gradle publishWispToMavenCentral --stacktrace --no-build-cache --no-configuration-cache --no-configure-on-demand
 
       - name: Tag Misk repo
+        if: ${{ steps.assign_version.outputs.released != 'true' }}
         uses: mathieudutour/github-tag-action@v7.0.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
