@@ -6,6 +6,7 @@ import java.io.IOException
 import kotlin.reflect.KParameter
 import misk.Action
 import misk.exceptions.BadRequestException
+import misk.exceptions.UnsupportedMediaTypeException
 import misk.web.FeatureBinding
 import misk.web.FeatureBinding.Claimer
 import misk.web.FeatureBinding.Subject
@@ -13,12 +14,15 @@ import misk.web.PathPattern
 import misk.web.RequestBody
 import misk.web.marshal.GenericUnmarshallers
 import misk.web.marshal.Unmarshaller
+import misk.web.matchesDeclared
+import misk.web.mediatype.MediaRange
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 
 /** Binds parameters annotated [RequestBody] to the unmarshalled request body. */
 internal class RequestBodyFeatureBinding(
   private val parameter: KParameter,
   private val unmarshallerFactories: List<Unmarshaller.Factory>,
+  private val acceptedMediaRanges: List<MediaRange>,
 ) : FeatureBinding {
   override fun beforeCall(subject: Subject) {
     val contentType = subject.httpCall.requestHeaders["Content-Type"]
@@ -30,11 +34,12 @@ internal class RequestBodyFeatureBinding(
     if (unmarshaller == null) {
       if (contentType == null) {
         throw BadRequestException("Can't parse request: missing Content-Type header")
-      } else {
-        // If this is thrown it means an endpoint was registered with a contentType that misk
-        // doesn't know how to unmarshall or marshall.
+      }
+      if (mediaType != null && acceptedMediaRanges.matchesDeclared(mediaType)) {
+        // The action declared a content type that misk doesn't know how to unmarshall.
         throw IllegalStateException("Can't parse request as $contentType")
       }
+      throw UnsupportedMediaTypeException("Can't parse request: unsupported Content-Type: $contentType")
     }
 
     val requestBody = subject.httpCall.takeRequestBody()!!
@@ -61,7 +66,7 @@ internal class RequestBodyFeatureBinding(
       val parameter = action.parameterAnnotatedOrNull<RequestBody>() ?: return null
       claimer.claimParameter(parameter)
       claimer.claimRequestBody()
-      return RequestBodyFeatureBinding(parameter, unmarshallerFactories)
+      return RequestBodyFeatureBinding(parameter, unmarshallerFactories, action.acceptedMediaRanges)
     }
   }
 }
