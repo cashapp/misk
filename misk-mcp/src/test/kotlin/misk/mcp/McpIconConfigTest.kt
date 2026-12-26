@@ -2,7 +2,6 @@
 
 package misk.mcp
 
-import io.modelcontextprotocol.kotlin.sdk.types.Icon
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -11,6 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import misk.annotation.ExperimentalMiskApi
 import misk.mcp.config.McpIconConfig
 import misk.mcp.config.asIcon
+import misk.mcp.protocol.Icon
 
 internal class McpIconConfigTest {
   @Test

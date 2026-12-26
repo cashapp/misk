@@ -3,14 +3,11 @@
 package misk.mcp
 
 import com.google.inject.Module
-import io.modelcontextprotocol.kotlin.sdk.types.Icon
-import io.modelcontextprotocol.kotlin.sdk.types.Implementation
-import io.modelcontextprotocol.kotlin.sdk.types.JSONRPCMessage
 import jakarta.inject.Inject
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.channels.SendChannel
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import misk.MiskTestingServiceModule
 import misk.annotation.ExperimentalMiskApi
 import misk.inject.KAbstractModule
@@ -20,7 +17,11 @@ import misk.mcp.action.handleMessage
 import misk.mcp.config.McpConfig
 import misk.mcp.config.McpIconConfig
 import misk.mcp.config.McpServerConfig
-import misk.mcp.testing.asMcpStreamableHttpClient
+import misk.mcp.protocol.Icon
+import misk.mcp.protocol.Implementation
+import misk.mcp.protocol.JSONRPCMessage
+import misk.mcp.protocol.LATEST_LEGACY_PROTOCOL_VERSION
+import misk.mcp.testing.McpTestClient
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
 import misk.web.RequestBody
@@ -56,13 +57,11 @@ internal class McpServerIconTest {
   private val okHttpClient = OkHttpClient()
 
   @Test
-  fun `streamable http initialize returns configured server icons`() = runBlocking {
-    val mcpClient = okHttpClient.asMcpStreamableHttpClient(jettyService.httpServerUrl, "/mcp")
-    try {
-      assertEquals(expected = EXPECTED_SERVER_INFO, actual = mcpClient.serverVersion)
-    } finally {
-      mcpClient.close()
-    }
+  fun `initialize and server discover return configured server icons`() = runTest {
+    val url = jettyService.httpServerUrl.resolve("/mcp")!!
+
+    assertEquals(EXPECTED_SERVER_INFO, McpTestClient(okHttpClient, url, LATEST_LEGACY_PROTOCOL_VERSION).serverInfo())
+    assertEquals(EXPECTED_SERVER_INFO, McpTestClient(okHttpClient, url).serverInfo())
   }
 
   companion object {

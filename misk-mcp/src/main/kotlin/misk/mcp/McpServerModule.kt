@@ -3,9 +3,7 @@
 package misk.mcp
 
 import com.google.inject.Provider
-import jakarta.inject.Inject
 import kotlin.reflect.KClass
-import kotlinx.coroutines.channels.SendChannel
 import misk.MiskCaller
 import misk.annotation.ExperimentalMiskApi
 import misk.inject.BindingQualifier
@@ -17,13 +15,11 @@ import misk.inject.setOfType
 import misk.inject.toKey
 import misk.mcp.action.McpStreamManager
 import misk.mcp.config.McpConfig
-import misk.mcp.internal.McpJsonRpcMessageUnmarshaller
+import misk.mcp.internal.McpJsonRpcMessageAdapter
 import misk.mcp.internal.McpToolAuthorizers
-import misk.mcp.internal.MiskStreamableHttpServerTransport
+import misk.mcp.protocol.JSONRPCMessage
+import misk.moshi.MoshiAdapterModule
 import misk.scope.ActionScoped
-import misk.web.HttpCall
-import misk.web.marshal.Unmarshaller
-import misk.web.sse.ServerSentEvent
 
 /**
  * Guice module for configuring MCP (Model Context Protocol) server functionality.
@@ -34,7 +30,6 @@ import misk.web.sse.ServerSentEvent
  *
  * The module automatically configures:
  * - Multi-binders for tools, resources, and prompts
- * - The Streamable HTTP transport factory
  * - JSON RPC message unmarshalling
  * - Metrics collection
  *
@@ -109,7 +104,8 @@ import misk.web.sse.ServerSentEvent
  * @param name The name of the MCP server configuration to use from the config
  * @param version Optional version string for the server (defaults to config version)
  * @param config The MCP configuration containing server settings
- * @param instructionsProvider Optional provider for server instructions/documentation
+ * @param instructionsProvider Optional provider for server instructions/documentation. The server calls it for each
+ *   `server/discover` and `initialize`, on the request's thread, so it must not block.
  * @param qualifier The [BindingQualifier] used to group tools, resources, and prompts with this server
  * @see MiskMcpServer
  * @see McpConfig
@@ -149,55 +145,35 @@ private constructor(
     val mcpMetricsProvider = binder().getProvider(McpMetrics::class.java)
     val callerProvider = binder().getProvider(keyOf<ActionScoped<MiskCaller?>>())
     val toolAuthorizerFactoriesProvider = binder().getProvider(setOfType<McpToolAuthorizer.Factory>().toKey())
-    // Created with the first server rather than eagerly: creating tools while the injector is created would also create
-    // their dependencies, such as database clients, before the services they need have started.
-    val toolAuthorizers by lazy {
-      McpToolAuthorizers.create(toolsProvider.get(), toolAuthorizerFactoriesProvider.get())
-    }
-
-    // Bind the factories for the transports
-    val streamableHttpServerTransportFactoryKey = keyOf<MiskStreamableHttpServerTransport.Factory>(qualifier)
-    bind(streamableHttpServerTransportFactoryKey)
-      .toProvider(
-        object : Provider<MiskStreamableHttpServerTransport.Factory> {
-          @Inject lateinit var httpCall: ActionScoped<HttpCall>
-
-          override fun get() =
-            object : MiskStreamableHttpServerTransport.Factory {
-              override fun create(sendChannel: SendChannel<ServerSentEvent>) =
-                MiskStreamableHttpServerTransport(call = httpCall.get(), sendChannel = sendChannel)
-            }
-        }
-      )
-    val streamableHttpServerTransportFactoryProvider = binder().getProvider(streamableHttpServerTransportFactoryKey)
 
     // Create a qualified binding for the MiskMcpServer
     val serverKey = keyOf<MiskMcpServer>(qualifier)
-    bind(serverKey).toProvider {
-      MiskMcpServer(
-        name = name,
-        version = version ?: serverConfig.version,
-        config = serverConfig,
-        tools = toolsProvider.get().toSet(),
-        resources = resourcesProvider.get().toSet(),
-        resourceTemplates = resourceTemplatesProvider.get().toSet(),
-        prompts = promptsProvider.get().toSet(),
-        instructionsProvider = instructionsProvider,
-        mcpMetrics = mcpMetricsProvider.get(),
-        caller = callerProvider.get(),
-        toolAuthorizers = toolAuthorizers,
+    // One server per qualifier, built at startup, so requests don't rebuild the registries and tool schemas
+    bind(serverKey)
+      .toProvider(
+        Provider {
+          val tools = toolsProvider.get().toSet()
+          MiskMcpServer(
+            name = name,
+            version = version ?: serverConfig.version,
+            config = serverConfig,
+            tools = tools,
+            resources = resourcesProvider.get().toSet(),
+            resourceTemplates = resourceTemplatesProvider.get().toSet(),
+            prompts = promptsProvider.get().toSet(),
+            instructionsProvider = instructionsProvider,
+            mcpMetrics = mcpMetricsProvider.get(),
+            caller = callerProvider.get(),
+            toolAuthorizers = McpToolAuthorizers.create(tools, toolAuthorizerFactoriesProvider.get()),
+          )
+        }
       )
-    }
+      .asEagerSingleton()
     val mcpServerProvider = getProvider(serverKey)
 
     // Create a qualified binding for the McpStreamManager
     val streamManagerKey = keyOf<McpStreamManager>(qualifier)
-    bind(streamManagerKey)
-      .toProvider(
-        Provider {
-          McpStreamManager(streamableHttpServerTransportFactoryProvider.get(), mcpServer = mcpServerProvider.get())
-        }
-      )
+    bind(streamManagerKey).toProvider(Provider { McpStreamManager(mcpServerProvider.get()) })
   }
 
   companion object {
@@ -209,7 +185,8 @@ private constructor(
      *
      * @param name The name of the MCP server configuration to use from the config
      * @param config The MCP configuration containing server settings
-     * @param instructionsProvider Optional provider for server instructions/documentation
+     * @param instructionsProvider Optional provider for server instructions/documentation. The server calls it for each
+     *   `server/discover` and `initialize`, on the request's thread, so it must not block.
      * @param groupAnnotation Optional annotation class for grouping tools, resources, and prompts
      * @param version Optional version string (defaults to version from config)
      * @return A configured McpServerModule instance
@@ -231,7 +208,8 @@ private constructor(
      * @param name The name of the MCP server configuration to use from the config
      * @param config The MCP configuration containing server settings
      * @param groupAnnotation Annotation instance for grouping tools, resources, and prompts
-     * @param instructionsProvider Optional provider for server instructions/documentation
+     * @param instructionsProvider Optional provider for server instructions/documentation. The server calls it for each
+     *   `server/discover` and `initialize`, on the request's thread, so it must not block.
      * @param version Optional version string (defaults to version from config)
      * @return A configured McpServerModule instance
      */
@@ -257,7 +235,8 @@ private constructor(
      * @param GA The annotation type for grouping (e.g., @AdminMcp, @PublicMcp)
      * @param name The name of the MCP server configuration to use from the config
      * @param config The MCP configuration containing server settings
-     * @param instructionsProvider Optional provider for server instructions/documentation
+     * @param instructionsProvider Optional provider for server instructions/documentation. The server calls it for each
+     *   `server/discover` and `initialize`, on the request's thread, so it must not block.
      * @return A configured McpServerModule instance with the specified group annotation
      */
     inline fun <reified GA : Annotation> create(
@@ -279,7 +258,8 @@ private constructor(
      *
      * @param name The name of the MCP server configuration to use from the config
      * @param config The MCP configuration containing server settings
-     * @param instructionsProvider Optional provider for server instructions/documentation
+     * @param instructionsProvider Optional provider for server instructions/documentation. The server calls it for each
+     *   `server/discover` and `initialize`, on the request's thread, so it must not block.
      * @return A configured McpServerModule instance with no group annotation
      */
     @JvmName("createWithNoGroup")
@@ -289,8 +269,7 @@ private constructor(
 
   private class CommonModule() : KInstallOnceModule() {
     override fun configure() {
-      // Install the Unmarshaller for MCP JSON RPC messages. This uses the kotlin-sdk provided deserializer
-      multibind<Unmarshaller.Factory>().to<McpJsonRpcMessageUnmarshaller.Factory>()
+      install(MoshiAdapterModule<JSONRPCMessage>(McpJsonRpcMessageAdapter))
 
       newMultibinder<McpToolAuthorizer.Factory>()
     }
