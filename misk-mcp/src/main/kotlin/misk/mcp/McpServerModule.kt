@@ -3,9 +3,11 @@
 package misk.mcp
 
 import com.google.inject.Provider
+import java.time.Clock
 import kotlin.reflect.KClass
 import misk.MiskCaller
 import misk.annotation.ExperimentalMiskApi
+import misk.crypto.MacKeyManager
 import misk.inject.BindingQualifier
 import misk.inject.KAbstractModule
 import misk.inject.KInstallOnceModule
@@ -17,6 +19,7 @@ import misk.mcp.action.McpStreamManager
 import misk.mcp.config.McpConfig
 import misk.mcp.internal.McpJsonRpcMessageAdapter
 import misk.mcp.internal.McpToolAuthorizers
+import misk.mcp.internal.RequestStateCodec
 import misk.mcp.protocol.JSONRPCMessage
 import misk.moshi.MoshiAdapterModule
 import misk.scope.ActionScoped
@@ -149,6 +152,18 @@ private constructor(
     val callerProvider = binder().getProvider(keyOf<ActionScoped<MiskCaller?>>())
     val toolAuthorizerFactoriesProvider = binder().getProvider(setOfType<McpToolAuthorizer.Factory>().toKey())
 
+    // Resolve the requestState key at startup, so a missing key fails fast
+    val requestStateCodecProvider =
+      serverConfig.request_state_key?.let { keyName ->
+        val codecKey = keyOf<RequestStateCodec>(qualifier)
+        val macKeyManagerProvider = getProvider(MacKeyManager::class.java)
+        val clockProvider = getProvider(Clock::class.java)
+        bind(codecKey)
+          .toProvider(Provider { RequestStateCodec(macKeyManagerProvider.get()[keyName], clockProvider.get()) })
+          .asEagerSingleton()
+        getProvider(codecKey)
+      }
+
     // Create a qualified binding for the MiskMcpServer
     val serverKey = keyOf<MiskMcpServer>(qualifier)
     // One server per qualifier, built at startup, so requests don't rebuild the registries and tool schemas
@@ -169,6 +184,7 @@ private constructor(
             mcpMetrics = mcpMetricsProvider.get(),
             caller = callerProvider.get(),
             toolAuthorizers = McpToolAuthorizers.create(tools, toolAuthorizerFactoriesProvider.get()),
+            requestStateCodec = requestStateCodecProvider?.get(),
           )
         }
       )
@@ -178,7 +194,8 @@ private constructor(
     // Create a qualified binding for the McpStreamManager
     val streamManagerKey = keyOf<McpStreamManager>(qualifier)
     val httpCallProvider = getProvider(keyOf<ActionScoped<HttpCall>>())
-    bind(streamManagerKey).toProvider(Provider { McpStreamManager(mcpServerProvider.get(), httpCallProvider.get()) })
+    bind(streamManagerKey)
+      .toProvider(Provider { McpStreamManager(mcpServerProvider.get(), httpCallProvider.get(), callerProvider.get()) })
   }
 
   companion object {

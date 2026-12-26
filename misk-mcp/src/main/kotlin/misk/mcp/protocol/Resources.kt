@@ -65,7 +65,7 @@ constructor(
 @Serializable
 data class ReadResourceResult
 @JvmOverloads
-constructor(val contents: List<ResourceContents>, @SerialName("_meta") val meta: JsonObject? = null)
+constructor(val contents: List<ResourceContents>, @SerialName("_meta") val meta: JsonObject? = null) : ResourceResponse
 
 @Serializable
 data class ListResourcesRequest @JvmOverloads constructor(val params: PaginatedRequestParams? = null) {
