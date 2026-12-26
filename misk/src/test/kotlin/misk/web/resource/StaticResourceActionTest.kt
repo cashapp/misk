@@ -154,7 +154,7 @@ class StaticResourceActionTest {
     val response = request("/hi/app.js")
     assertThat(response.code).isEqualTo(200)
     assertThat(response.body!!.string()).contains("alert(\"hello world\")")
-    assertThat(response.header("Content-Type")).isEqualTo(APPLICATION_JAVASCRIPT)
+    assertThat(response.header("Content-Type")).isEqualTo(TEXT_JAVASCRIPT)
   }
 
   @Test
@@ -218,7 +218,7 @@ class StaticResourceActionTest {
     val response = request("/nasa/tabs/o2fuel/tab_o2fuel.js")
     assertThat(response.code).isEqualTo(200)
     assertThat(response.body!!.string()).contains("alert(\"nasa world\")")
-    assertThat(response.header("Content-Type")).isEqualTo(APPLICATION_JAVASCRIPT)
+    assertThat(response.header("Content-Type")).isEqualTo(TEXT_JAVASCRIPT)
   }
 
   @Test
