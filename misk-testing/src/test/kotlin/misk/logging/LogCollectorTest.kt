@@ -111,6 +111,16 @@ class LogCollectorTest {
     assertThat(exception).hasMessage("no events to take!")
   }
 
+  @Test
+  fun standaloneCollectorKeepsLogsAfterShutDown() {
+    val collector = QueuedLogCollector()
+    collector.startUp()
+    getLogger<LogCollectorTest>().info("logged to a standalone collector")
+    collector.shutDown()
+
+    assertThat(collector.takeMessage(LogCollectorTest::class)).isEqualTo("logged to a standalone collector")
+  }
+
   /** Confirm that take works even if the log isn't made until after takeEvent() is called. */
   @Test
   fun takeWaits() {

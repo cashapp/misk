@@ -13,6 +13,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.reflect.KClass
 import org.slf4j.LoggerFactory
 
+/**
+ * Collects log events from the root logger while its service is running.
+ *
+ * When a test's injector is reused, collection is paused between tests so that an idle cached injector neither records
+ * other tests' events nor keeps their logged arguments reachable. Collection resumes on [reset], which runs after
+ * services start, so reused tests do not see startup logs.
+ */
 @Singleton
 class QueuedLogCollector @Inject constructor() : AbstractIdleService(), LogCollector, LogCollectorService {
 
@@ -20,10 +27,16 @@ class QueuedLogCollector @Inject constructor() : AbstractIdleService(), LogColle
 
   private var wasStarted = false
 
+  // Guards [active] together with enqueueing and clearing, so an event appended concurrently with [pause] can't be
+  // left in the queue after it is cleared.
+  private val lock = Any()
+  private var active = false
+  @Volatile private var started = false
+
   private val appender =
     object : UnsynchronizedAppenderBase<ILoggingEvent>() {
       override fun append(event: ILoggingEvent) {
-        queue.put(event)
+        synchronized(lock) { if (active) queue.put(event) }
       }
     }
 
@@ -146,19 +159,35 @@ class QueuedLogCollector @Inject constructor() : AbstractIdleService(), LogColle
   public override fun startUp() {
     appender.start()
     wasStarted = true
-
-    val rootLogger = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)
-    (rootLogger as? Logger)?.addAppender(appender)
+    started = true
+    synchronized(lock) { active = true }
+    rootLogger()?.addAppender(appender)
   }
 
+  /** Stops collecting. Events already collected stay available. */
   public override fun shutDown() {
-    val rootLogger = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)
-    (rootLogger as? Logger)?.detachAppender(appender)
-
+    started = false
+    rootLogger()?.detachAppender(appender)
     appender.stop()
   }
 
   override fun reset() {
-    queue.clear()
+    val resume = started
+    synchronized(lock) {
+      queue.clear()
+      if (resume) active = true
+    }
+    if (resume) rootLogger()?.addAppender(appender)
   }
+
+  /** Stops collecting and drops collected events until the next [reset]. Used between tests of a reused injector. */
+  internal fun pause() {
+    rootLogger()?.detachAppender(appender)
+    synchronized(lock) {
+      active = false
+      queue.clear()
+    }
+  }
+
+  private fun rootLogger(): Logger? = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as? Logger
 }
