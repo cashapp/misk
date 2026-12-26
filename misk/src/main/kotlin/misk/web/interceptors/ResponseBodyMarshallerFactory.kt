@@ -6,7 +6,6 @@ import kotlin.reflect.KType
 import misk.Action
 import misk.web.marshal.GenericMarshallers
 import misk.web.marshal.Marshaller
-import misk.web.mediatype.MediaTypes
 import okhttp3.MediaType
 
 @Singleton
@@ -15,9 +14,11 @@ class ResponseBodyMarshallerFactory
 internal constructor(@JvmSuppressWildcards private val marshallerFactories: List<Marshaller.Factory>) {
   /** Returns a marshaller for [action], or null if it has no response to marshal. */
   fun create(action: Action): Marshaller<Any> {
-    val responseMediaType: MediaType? = action.responseContentType
-    if (responseMediaType == null || responseMediaType == MediaTypes.ALL_MEDIA_TYPE) {
-      return genericMarshallerFor(responseMediaType, action.returnType)
+    // `*/*` is a media range, not a media type. Treat it like an unknown type so the response
+    // does not carry `Content-Type: */*`.
+    val responseMediaType = action.responseContentType?.takeUnless { it.isWildcard() }
+    if (responseMediaType == null) {
+      return genericMarshallerFor(null, action.returnType)
     }
 
     return create(responseMediaType, action.returnType)
@@ -33,3 +34,5 @@ internal constructor(@JvmSuppressWildcards private val marshallerFactories: List
       ?: throw IllegalArgumentException("no marshaller for $mediaType as $type")
   }
 }
+
+internal fun MediaType.isWildcard(): Boolean = type == "*" && subtype == "*"
