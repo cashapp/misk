@@ -11,11 +11,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
-import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.time.TimeSource
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.withContext
 import misk.MiskCaller
 import misk.annotation.ExperimentalMiskApi
 import misk.logging.getLogger
@@ -24,8 +20,6 @@ import misk.mcp.config.asIcon
 import misk.mcp.config.asPrompts
 import misk.mcp.config.asResources
 import misk.mcp.config.asTools
-import misk.mcp.internal.McpClientConnection
-import misk.mcp.internal.McpSessionCaller
 import misk.mcp.internal.McpToolAuthorizers
 import misk.mcp.internal.build
 import misk.scope.ActionScoped
@@ -45,7 +39,6 @@ import misk.scope.ActionScoped
  * - **Resource Access**: Serves registered [McpResource] content to clients
  * - **Prompt Templates**: Provides registered [McpPrompt] templates for client use
  * - **Capability Negotiation**: The server automatically configures capabilities based on registered components
- * - **Session Management**: Manages multiple concurrent client sessions through SSE connections
  * - **Metrics Integration**: Automatically wires up all registered tools to [McpMetrics] for monitoring tool execution
  *   latency and outcomes
  * - **Per-Tool Access Control**: See [McpToolAuthorizer]
@@ -148,7 +141,7 @@ internal constructor(
         name = prompt.name,
         description = prompt.description,
         arguments = prompt.arguments,
-        promptProvider = { request -> withContext(McpClientConnection(this)) { prompt.handler(request) } },
+        promptProvider = { request -> prompt.handler(request) },
       )
     }
 
@@ -158,7 +151,7 @@ internal constructor(
         name = resource.name,
         description = resource.description,
         mimeType = resource.mimeType,
-        readHandler = { request -> withContext(McpClientConnection(this)) { resource.handler(request) } },
+        readHandler = { request -> resource.handler(request) },
       )
     }
 
@@ -168,9 +161,7 @@ internal constructor(
         name = template.name,
         description = template.description,
         mimeType = template.mimeType,
-        readHandler = { request, variables ->
-          withContext(McpClientConnection(this)) { template.handler(request, variables) }
-        },
+        readHandler = { request, variables -> template.handler(request, variables) },
       )
     }
 
@@ -195,17 +186,7 @@ internal constructor(
     }
   }
 
-  /**
-   * Resolves the caller for a new session. Call this while the HTTP request or WebSocket upgrade that opens the session
-   * is in action scope, and add the result to the coroutine context that handles the session's messages.
-   */
-  internal fun sessionCallerContext(): CoroutineContext =
-    if (toolAuthorizers.hasRestrictedTools) McpSessionCaller(caller.getIfInScope()) else EmptyCoroutineContext
-
-  private suspend fun currentCaller(): MiskCaller? {
-    val sessionCaller = currentCoroutineContext()[McpSessionCaller] ?: return caller.getIfInScope()
-    return sessionCaller.caller
-  }
+  private fun currentCaller(): MiskCaller? = caller.getIfInScope()
 
   private fun metricReportingHandler(
     toolName: String,
@@ -223,11 +204,10 @@ internal constructor(
           outcome = McpMetrics.ToolCallOutcome.Unauthorized
           CallToolResult(content = listOf(TextContent("Not authorized to call tool $toolName")), isError = true)
         } else {
-          withContext(McpClientConnection(this)) { handler(request) }
-            .also { result ->
-              outcome =
-                if (result.isError == true) McpMetrics.ToolCallOutcome.Error else McpMetrics.ToolCallOutcome.Success
-            }
+          handler(request).also { result ->
+            outcome =
+              if (result.isError == true) McpMetrics.ToolCallOutcome.Error else McpMetrics.ToolCallOutcome.Success
+          }
         }
       } catch (ex: Exception) {
         outcome = McpMetrics.ToolCallOutcome.Exception
