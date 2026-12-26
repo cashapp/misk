@@ -7,6 +7,19 @@ The Changelog consequently will not be updated regularly since releases only inc
 
 Major and breaking changes will still be documented in the Changelog.
 
+Lazy action-scoped providers
+===
+
+`ActionScope.create()` no longer constructs an `ActionScopedProvider` for every registered key. Each provider is now
+constructed the first time a scope reads its key. A provider whose construction fails (its constructor or one of its
+injected dependencies throws) used to fail every request in `create()`, before the action ran. Now only requests that
+read that key fail, at the point of the read, which can be after the action has made writes or downstream calls. Those
+failures now go through the normal exception mapping, metrics and request logging. After upgrading, watch error rates
+on low-traffic endpoints, since a canary that doesn't exercise an affected endpoint no longer catches the failure.
+Providers are also now constructed inside the scope, so a provider that reads an `ActionScoped` value while being
+constructed no longer fails with `not running within an ActionScope`; a `@Singleton` provider that does this captures
+the first scope's value.
+
 Virtual-thread request limits
 ===
 
