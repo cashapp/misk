@@ -19,7 +19,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Hermit
-        run: bash .github/workflows/activate-hermit.sh
+        run: bash .github/workflows/activate-hermit.sh java gradle node
 
       - name: Set up Python 3.15
         uses: actions/setup-python@v7.1.0
