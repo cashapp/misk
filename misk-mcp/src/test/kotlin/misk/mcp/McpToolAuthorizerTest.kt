@@ -12,7 +12,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import misk.MiskCaller
 import misk.annotation.ExperimentalMiskApi
-import misk.mcp.protocol.RequestMeta
 import misk.mcp.protocol.TextContent
 import misk.metrics.summaryCount
 import misk.scope.ActionScoped
@@ -51,11 +50,11 @@ class McpToolAuthorizerTest {
     @RequiresAll(OPERATOR, AUDIT) override suspend fun handle(input: Input) = ToolResult(TextContent(input.target))
   }
 
-  private class MetaAwareAdminTool : MetaAwareMcpTool<Input>() {
-    override val name = "meta"
-    override val description = "meta"
+  private class InputAdminTool : McpTool<Input>() {
+    override val name = "input_admin"
+    override val description = "input_admin"
 
-    @RequiresAll(ADMIN) override suspend fun handle(input: Input, meta: RequestMeta?) = ToolResult(TextContent("ok"))
+    @RequiresAll(ADMIN) override suspend fun handle(input: Input) = ToolResult(TextContent("ok"))
   }
 
   private open class AdminTool : McpToolEmptyInput() {
@@ -71,30 +70,24 @@ class McpToolAuthorizerTest {
     @RequiresAll(OPERATOR) override suspend fun handle() = ToolResult(TextContent("ok"))
   }
 
-  /** A bridge outside misk-mcp, as described on [MetaAwareTool]. */
-  private abstract class ExternalBridgeTool<I : Any> : McpTool<I>(), MetaAwareTool<I, McpTool.ToolResult> {
-    final override suspend fun handle(input: I): ToolResult = handle(input, null)
-  }
+  private class HelperOverloadAdminTool : McpTool<Input>() {
+    override val name = "helper"
+    override val description = "helper"
 
-  private class ExternalBridgeAdminTool : ExternalBridgeTool<Input>() {
-    override val name = "bridge"
-    override val description = "bridge"
-
-    @RequiresAll(ADMIN)
-    override suspend fun handle(input: Input, meta: RequestMeta?) = handle().also { check(input.target.isNotEmpty()) }
+    @RequiresAll(ADMIN) override suspend fun handle(input: Input) = handle().also { check(input.target.isNotEmpty()) }
 
     private fun handle() = ToolResult(TextContent("ok"))
   }
 
   @Test
   fun `tools are callable only by authorized callers`() = runTest {
-    val tools = arrayOf(PublicTool(), AllCapabilitiesTool(), MetaAwareAdminTool())
+    val tools = arrayOf(PublicTool(), AllCapabilitiesTool(), InputAdminTool())
 
-    assertEquals(setOf("public", "all", "meta"), server(*tools, caller = null).listToolNames().toSet())
+    assertEquals(setOf("public", "all", "input_admin"), server(*tools, caller = null).listToolNames().toSet())
     assertEquals("ok", server(*tools, caller = null).callText("public"))
     assertEquals(DENIED, server(*tools, caller = user(OPERATOR)).callDenial("all", """{"target": "prod"}"""))
     assertEquals("prod", server(*tools, caller = user(OPERATOR, AUDIT)).callText("all", """{"target": "prod"}"""))
-    assertEquals("ok", server(*tools, caller = user(ADMIN)).callText("meta", """{"target": "prod"}"""))
+    assertEquals("ok", server(*tools, caller = user(ADMIN)).callText("input_admin", """{"target": "prod"}"""))
   }
 
   @Test
@@ -126,13 +119,13 @@ class McpToolAuthorizerTest {
   }
 
   @Test
-  fun `authorizers see the handle MCP invokes through external bridges and next to helper overloads`() = runTest {
+  fun `authorizers see the handle MCP invokes next to helper overloads`() = runTest {
     val input = """{"target": "prod"}"""
     assertEquals(
-      "Not authorized to call tool bridge",
-      server(ExternalBridgeAdminTool(), caller = user(OPERATOR)).callDenial("bridge", input),
+      "Not authorized to call tool helper",
+      server(HelperOverloadAdminTool(), caller = user(OPERATOR)).callDenial("helper", input),
     )
-    assertEquals("ok", server(ExternalBridgeAdminTool(), caller = user(ADMIN)).callText("bridge", input))
+    assertEquals("ok", server(HelperOverloadAdminTool(), caller = user(ADMIN)).callText("helper", input))
   }
 
   @Test
