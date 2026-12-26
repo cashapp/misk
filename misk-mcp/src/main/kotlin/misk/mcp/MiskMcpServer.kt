@@ -9,6 +9,8 @@ import misk.logging.getLogger
 import misk.mcp.config.McpServerConfig
 import misk.mcp.config.asIcon
 import misk.mcp.internal.McpDispatcher
+import misk.mcp.internal.McpExtension
+import misk.mcp.internal.McpMethodHandler
 import misk.mcp.internal.McpToolAuthorizers
 import misk.mcp.internal.RequestStateCodec
 import misk.mcp.internal.UriTemplate
@@ -54,7 +56,9 @@ import misk.scope.ActionScoped
  * ```
  *
  * The server advertises the tools, resources and prompts capabilities when at least one of each kind is registered.
- * Every tool call records [McpMetrics.mcpToolHandlerLatency]. [McpToolAuthorizer]s can restrict who may call each tool.
+ * `tools/list` and `prompts/list` return their items sorted by name, and `resources/list` and
+ * `resources/templates/list` sorted by URI and URI template, whatever the order they were registered in. Every tool
+ * call records [McpMetrics.mcpToolHandlerLatency]. [McpToolAuthorizer]s can restrict who may call each tool.
  *
  * @see misk.mcp.action.McpStreamManager For handling requests in web actions
  */
@@ -74,6 +78,7 @@ internal constructor(
   private val caller: ActionScoped<MiskCaller?>,
   private val toolAuthorizers: McpToolAuthorizers = McpToolAuthorizers.NONE,
   internal val requestStateCodec: RequestStateCodec? = null,
+  extensions: Set<McpExtension> = emptySet(),
 ) {
   val serverInfo: Implementation =
     Implementation(
@@ -91,7 +96,11 @@ internal constructor(
         if (resources.isNotEmpty() || resourceTemplates.isNotEmpty()) ServerCapabilities.Resources() else null,
       prompts = if (prompts.isNotEmpty()) ServerCapabilities.Prompts() else null,
       completions = if (completionProviders.isNotEmpty()) EmptyJsonObject else null,
+      extensions = extensions.associate { it.id to it.settings }.ifEmpty { null },
     )
+
+  /** What `initialize` declares. Extensions are part of MCP 2026-07-28, so legacy clients don't see them. */
+  internal val legacyCapabilities: ServerCapabilities = capabilities.copy(extensions = null)
 
   val instructions: String?
     get() = instructionsProvider?.get()
@@ -100,13 +109,15 @@ internal constructor(
     tools.sortedBy { it.name }.associate { it.name to RegisteredTool(it, it.toTool()) }
 
   internal val resources: Map<String, RegisteredResource> =
-    resources.associate { it.uri to RegisteredResource(it, it.toResource()) }
+    resources.sortedBy { it.uri }.associate { it.uri to RegisteredResource(it, it.toResource()) }
 
   internal val resourceTemplates: List<RegisteredResourceTemplate> =
-    resourceTemplates.map { RegisteredResourceTemplate(it, it.toResourceTemplate(), UriTemplate(it.uriTemplate)) }
+    resourceTemplates
+      .sortedBy { it.uriTemplate }
+      .map { RegisteredResourceTemplate(it, it.toResourceTemplate(), UriTemplate(it.uriTemplate)) }
 
   internal val prompts: Map<String, RegisteredPrompt> =
-    prompts.associate { it.name to RegisteredPrompt(it, it.toPrompt()) }
+    prompts.sortedBy { it.name }.associate { it.name to RegisteredPrompt(it, it.toPrompt()) }
 
   internal val completionProviders: Map<String, McpCompletionProvider> =
     completionProviders.associateBy { provider ->
@@ -120,10 +131,21 @@ internal constructor(
       ref.key
     }
 
+  internal val extensionMethods: Map<String, McpMethodHandler> =
+    extensions.flatMap { it.methods.entries }.associate { it.key to it.value }
+
   init {
     require(this.completionProviders.size == completionProviders.size) {
       "Server $name has more than one completion provider for the same prompt or resource template"
     }
+    require(capabilities.extensions.orEmpty().size == extensions.size) {
+      "Server $name has more than one extension with the same id"
+    }
+    require(extensionMethods.size == extensions.sumOf { it.methods.size }) {
+      "Server $name has more than one extension serving the same method"
+    }
+    val shadowed = extensionMethods.keys intersect McpDispatcher.CORE_METHODS
+    require(shadowed.isEmpty()) { "Server $name has extensions that serve core methods: ${shadowed.joinToString()}" }
   }
 
   internal val dispatcher = McpDispatcher(this)
@@ -185,6 +207,7 @@ private fun McpResource.toResource() =
     icons = icons.ifEmpty { null },
     description = description,
     mimeType = mimeType,
+    meta = meta,
   )
 
 private fun McpResourceTemplate.toResourceTemplate() =
@@ -195,6 +218,7 @@ private fun McpResourceTemplate.toResourceTemplate() =
     icons = icons.ifEmpty { null },
     description = description,
     mimeType = mimeType,
+    meta = meta,
   )
 
 private fun McpPrompt.toPrompt() =
