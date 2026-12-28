@@ -78,9 +78,10 @@ internal class OtelJettyMetricsService(
   }
 
   /**
-   * Jetty 11 returns cumulative counters as `int`, so they wrap after 2^31 events; each counter is widened with
+   * Jetty returns cumulative counters as `int`, so they wrap after 2^31 events; each counter is widened with
    * [WrappingIntCounter], and time and byte totals use [ResetCarryingCounter], so exported sums stay monotonic across
-   * overflow and statistics resets.
+   * overflow and statistics resets. Jetty 12's core StatisticsHandler has no servlet async, error, or thrown-response
+   * counters, so this adapter reports only [JettyStatistics].
    *
    * The OpenTelemetry SDK lives for the whole process and keeps each instrument's last observed total, while a hot
    * reload (a new injector in the same JVM) builds a new Jetty server whose statistics start at zero. One adapter per
@@ -90,26 +91,19 @@ internal class OtelJettyMetricsService(
    * a collection between the old service stopping and the new one starting would otherwise export the whole carried
    * total again. Until then the instruments keep reading the stopped handler, which retains its final totals.
    */
-  private class ServletStatistics : JettyServletStatistics {
+  private class ServletStatistics : JettyStatistics {
     @Volatile private lateinit var statistics: StatisticsHandler
-    private val statisticsDurationMs = LongSupplier { statistics.statsOnMs }
-    // Jetty 11 measures statsOnMs on the wall clock.
-    private val clockMs = LongSupplier(System::currentTimeMillis)
+    private val statisticsDurationMs = LongSupplier { statistics.statisticsDuration.toMillis() }
+    // Jetty 12 measures the statistics duration with System.nanoTime().
+    private val clockMs = LongSupplier { System.nanoTime() / 1_000_000 }
     private val requests = WrappingIntCounter(statisticsDurationMs, clockMs)
-    private val dispatched = WrappingIntCounter(statisticsDurationMs, clockMs)
-    private val asyncRequests = WrappingIntCounter(statisticsDurationMs, clockMs)
-    private val asyncDispatches = WrappingIntCounter(statisticsDurationMs, clockMs)
-    private val expires = WrappingIntCounter(statisticsDurationMs, clockMs)
-    // Jetty 11's statsReset() leaves errors and responsesThrown untouched, so only wraps apply to them.
-    private val errors = WrappingIntCounter.neverReset()
-    private val responsesThrown = WrappingIntCounter.neverReset()
+    private val handled = WrappingIntCounter(statisticsDurationMs, clockMs)
     private val responsesByClass = Array(5) { WrappingIntCounter(statisticsDurationMs, clockMs) }
     private val requestTime = ResetCarryingCounter(statisticsDurationMs, clockMs)
-    private val dispatchTime = ResetCarryingCounter(statisticsDurationMs, clockMs)
+    private val handleTime = ResetCarryingCounter(statisticsDurationMs, clockMs)
     private val responsesBytes = ResetCarryingCounter(statisticsDurationMs, clockMs)
-    private val intCounters =
-      listOf(requests, dispatched, asyncRequests, asyncDispatches, expires, errors, responsesThrown) + responsesByClass
-    private val totals = listOf(requestTime, dispatchTime, responsesBytes)
+    private val intCounters = listOf(requests, handled) + responsesByClass
+    private val totals = listOf(requestTime, handleTime, responsesBytes)
 
     /**
      * Reads [handler] from now on. The previous handler is read one last time, so work since the last collection is
@@ -131,12 +125,7 @@ internal class OtelJettyMetricsService(
       requestTimeTotalSeconds()
       dispatches()
       dispatchTimeTotalSeconds()
-      asyncRequests()
-      asyncDispatches()
-      asyncExpires()
-      errors()
       for (statusClass in 1..5) responses(statusClass)
-      responsesThrown()
       responsesBytes()
     }
 
@@ -146,33 +135,23 @@ internal class OtelJettyMetricsService(
 
     override fun requestsActiveMax(): Long = statistics.requestsActiveMax.toLong()
 
-    override fun requestTimeMaxSeconds(): Double = statistics.requestTimeMax / 1_000.0
+    override fun requestTimeMaxSeconds(): Double = statistics.requestTimeMax / NANOS_PER_SECOND
 
     @Synchronized
-    override fun requestTimeTotalSeconds(): Double = requestTime.extend { statistics.requestTimeTotal / 1_000.0 }
+    override fun requestTimeTotalSeconds(): Double =
+      requestTime.extend { statistics.requestTimeTotal / NANOS_PER_SECOND }
 
-    @Synchronized override fun dispatches(): Long = dispatched.extend { statistics.dispatched }
+    @Synchronized override fun dispatches(): Long = handled.extend { statistics.handleTotal }
 
-    override fun dispatchesActive(): Long = statistics.dispatchedActive.toLong()
+    override fun dispatchesActive(): Long = statistics.handleActive.toLong()
 
-    override fun dispatchesActiveMax(): Long = statistics.dispatchedActiveMax.toLong()
+    override fun dispatchesActiveMax(): Long = statistics.handleActiveMax.toLong()
 
-    override fun dispatchTimeMaxSeconds(): Double = statistics.dispatchedTimeMax / 1_000.0
+    override fun dispatchTimeMaxSeconds(): Double = statistics.handleTimeMax / NANOS_PER_SECOND
 
     @Synchronized
-    override fun dispatchTimeTotalSeconds(): Double = dispatchTime.extend { statistics.dispatchedTimeTotal / 1_000.0 }
-
-    @Synchronized override fun asyncRequests(): Long = asyncRequests.extend { statistics.asyncRequests }
-
-    override fun asyncRequestsWaiting(): Long = statistics.asyncRequestsWaiting.toLong()
-
-    override fun asyncRequestsWaitingMax(): Long = statistics.asyncRequestsWaitingMax.toLong()
-
-    @Synchronized override fun asyncDispatches(): Long = asyncDispatches.extend { statistics.asyncDispatches }
-
-    @Synchronized override fun asyncExpires(): Long = expires.extend { statistics.expires }
-
-    @Synchronized override fun errors(): Long = errors.extend { statistics.errors }
+    override fun dispatchTimeTotalSeconds(): Double =
+      handleTime.extend { statistics.handleTimeTotal / NANOS_PER_SECOND }
 
     @Synchronized
     override fun responses(statusClass: Int): Long {
@@ -188,12 +167,11 @@ internal class OtelJettyMetricsService(
       }
     }
 
-    @Synchronized override fun responsesThrown(): Long = responsesThrown.extend { statistics.responsesThrown }
-
     @Synchronized
-    override fun responsesBytes(): Long = responsesBytes.extend { statistics.responsesBytesTotal.toDouble() }.toLong()
+    override fun responsesBytes(): Long = responsesBytes.extend { statistics.bytesWritten.toDouble() }.toLong()
 
     companion object {
+      private const val NANOS_PER_SECOND = 1_000_000_000.0
       private val byOpenTelemetry = WeakHashMap<OpenTelemetry, ServletStatistics>()
 
       /** Reads [statistics] from now on, registering the instruments on the first call for [openTelemetry]. */

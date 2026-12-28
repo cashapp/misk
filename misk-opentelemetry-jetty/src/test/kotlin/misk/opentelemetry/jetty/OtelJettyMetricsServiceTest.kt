@@ -17,12 +17,12 @@ import javax.management.ObjectName
 import misk.web.jetty.MeasuredQueuedThreadPool
 import misk.web.jetty.MeasuredThreadPoolExecutor
 import org.assertj.core.api.Assertions.assertThat
+import org.eclipse.jetty.ee9.servlet.ServletContextHandler
+import org.eclipse.jetty.ee9.servlet.ServletHolder
 import org.eclipse.jetty.jmx.MBeanContainer
 import org.eclipse.jetty.server.Server
 import org.eclipse.jetty.server.ServerConnector
 import org.eclipse.jetty.server.handler.StatisticsHandler
-import org.eclipse.jetty.servlet.ServletContextHandler
-import org.eclipse.jetty.servlet.ServletHolder
 import org.eclipse.jetty.unixdomain.server.UnixDomainServerConnector
 import org.eclipse.jetty.util.thread.ExecutorThreadPool
 import org.eclipse.jetty.util.thread.QueuedThreadPool
@@ -39,7 +39,7 @@ class OtelJettyMetricsServiceTest {
     val socket = Files.createTempDirectory("uds").resolve("app.sock")
     // Misk starts filesystem Unix socket connectors before adding them, so Jetty treats them as unmanaged beans.
     val uds = UnixDomainServerConnector(server, 1, 1).apply { unixDomainPath = socket }
-    server.handler = StatisticsHandler().apply { handler = ServletContextHandler() }
+    server.handler = StatisticsHandler().apply { setHandler(ServletContextHandler()) }
     var observer: OtelJettyMetricsService? = null
     try {
       uds.start()
@@ -66,7 +66,7 @@ class OtelJettyMetricsServiceTest {
   }
 
   @Test
-  fun `running Jetty11 exports upstream JMX metrics and custom request metrics without duplicates`() {
+  fun `running Jetty exports upstream JMX metrics and custom request metrics without duplicates`() {
     val reader = InMemoryMetricReader.create()
     val provider = SdkMeterProvider.builder().registerMetricReader(reader).build()
     val telemetry = OpenTelemetrySdk.builder().setMeterProvider(provider).build()
@@ -90,7 +90,7 @@ class OtelJettyMetricsServiceTest {
           "/*",
         )
       }
-    val statistics = StatisticsHandler().apply { handler = context }
+    val statistics = StatisticsHandler().apply { setHandler(context) }
     server.handler = statistics
     var observer: OtelJettyMetricsService? = null
     try {
@@ -102,17 +102,16 @@ class OtelJettyMetricsServiceTest {
       val container = server.getBean(MBeanContainer::class.java)
       assertThat(container).isNotNull
       val mbeans = container.mBeanServer
-      val threadBean = mbeans.queryNames(ObjectName("org.eclipse.jetty.util.thread:type=queuedthreadpool,id=*"), null)
+      val threadBean = mbeans.queryNames(QUEUED_THREAD_POOLS, null)
       val selectorBeans =
         mbeans.queryNames(ObjectName("org.eclipse.jetty.io:context=*,type=managedselector,id=*"), null)
-      val sessionBean =
-        mbeans.queryNames(ObjectName("org.eclipse.jetty.server.session:context=*,type=sessionhandler,id=*"), null)
+      val sessionCacheBean =
+        mbeans.queryNames(ObjectName("org.eclipse.jetty.session:context=*,type=defaultsessioncache,id=*"), null)
       assertThat(threadBean).hasSize(1)
       assertThat(selectorBeans).hasSize(1)
-      assertThat(sessionBean).hasSize(1)
-      assertThat(sessionBean.single().getKeyProperty("context")).isEqualTo("orders")
+      assertThat(sessionCacheBean).hasSize(1)
       assertThat(mbeans.getAttribute(threadBean.single(), "maxThreads")).isEqualTo(20)
-      assertThat(mbeans.getAttribute(sessionBean.single(), "sessionsCreated")).isEqualTo(0)
+      assertThat(mbeans.getAttribute(sessionCacheBean.single(), "sessionsCurrent")).isEqualTo(0L)
 
       val nativeNames =
         setOf(
@@ -122,49 +121,34 @@ class OtelJettyMetricsServiceTest {
           "jetty.thread.busy.count",
           "jetty.thread.queue.size",
           "jetty.select.count",
-          "jetty.session.created.count",
-          "jetty.session.duration.sum",
+          "jetty.session.count",
         )
       var jmx = awaitJmxMetrics(reader, nativeNames)
       assertThat(jmx.getValue("jetty.thread.limit").longSumData.points.single().value).isEqualTo(20)
-      assertThat(jmx.getValue("jetty.session.created.count").longSumData.points.single().value).isZero()
-      assertThat(jmx.getValue("jetty.session.duration.sum").longSumData.points.single().value).isZero()
+      assertThat(jmx.getValue("jetty.session.count").longSumData.points.single().value).isZero()
       assertThat(
           jmx
-            .getValue("jetty.session.created.count")
+            .getValue("jetty.session.count")
             .longSumData
             .points
             .single()
             .attributes
             .get(AttributeKey.stringKey("jetty.context"))
         )
-        .isEqualTo("orders")
+        .isEqualTo(sessionCacheBean.single().getKeyProperty("context"))
       assertThat(jmx.getValue("jetty.select.count").longSumData.points.single().value).isGreaterThanOrEqualTo(0)
 
       val base = "http://localhost:${connector.localPort}/orders"
       val first = URL("$base/start").openConnection()
       first.getInputStream().use { it.read() }
       val cookie = first.getHeaderField("Set-Cookie").substringBefore(';')
-      Thread.sleep(1_100)
+      jmx = awaitJmxMetrics(reader, nativeNames)
+      assertThat(jmx.getValue("jetty.session.count").longSumData.points.single().value).isEqualTo(1)
       val last = URL("$base/end").openConnection()
       last.setRequestProperty("Cookie", cookie)
       last.getInputStream().use { it.read() }
       jmx = awaitJmxMetrics(reader, nativeNames)
-      assertThat(context.sessionHandler.sessionsCreated).isEqualTo(1)
-      assertThat(jmx.getValue("jetty.session.created.count").longSumData.points.single().value).isEqualTo(1)
-      assertThat(context.sessionHandler.sessionTimeTotal).isGreaterThanOrEqualTo(1)
-      assertThat(jmx.getValue("jetty.session.duration.sum").longSumData.points.single().value)
-        .isEqualTo(context.sessionHandler.sessionTimeTotal)
-      assertThat(
-          jmx
-            .getValue("jetty.session.duration.sum")
-            .longSumData
-            .points
-            .single()
-            .attributes
-            .get(AttributeKey.stringKey("jetty.context"))
-        )
-        .isEqualTo("orders")
+      assertThat(jmx.getValue("jetty.session.count").longSumData.points.single().value).isZero()
       assertThat(jmx.getValue("jetty.select.count").longSumData.points.single().value).isGreaterThan(0)
       assertThat((mbeans.getAttribute(selectorBeans.single(), "selectCount") as Number).toLong()).isGreaterThan(0)
       val observedThreads = jmx.getValue("jetty.thread.count").longSumData.points.single().value
@@ -192,8 +176,8 @@ class OtelJettyMetricsServiceTest {
             .value
         )
         .isEqualTo(2)
-      assertThat(custom.getValue("jetty.async.requests").longSumData.points.single().value).isZero()
-      assertThat(custom.keys).doesNotContain("http.server.request.duration")
+      // Jetty 12's core StatisticsHandler has no servlet async, error, or thrown-response counters.
+      assertThat(custom.keys).doesNotContain("jetty.async.requests", "http.server.request.duration")
 
       running.stopAsync().awaitTerminated()
       assertThat(server.getBean(MBeanContainer::class.java)).isNull()
@@ -208,14 +192,9 @@ class OtelJettyMetricsServiceTest {
       try {
         assertThat(server.getBean(MBeanContainer::class.java)).isNotSameAs(container)
         assertThat(
-            awaitJmxMetrics(reader, nativeNames)
-              .getValue("jetty.session.created.count")
-              .longSumData
-              .points
-              .single()
-              .value
+            awaitJmxMetrics(reader, nativeNames).getValue("jetty.thread.limit").longSumData.points.single().value
           )
-          .isEqualTo(1)
+          .isEqualTo(20)
         assertThat(reader.collectAllMetrics().single { it.name == "jetty.requests" }.longSumData.points.single().value)
           .isEqualTo(2)
       } finally {
@@ -260,7 +239,7 @@ class OtelJettyMetricsServiceTest {
               "/*",
             )
           }
-        val statistics = StatisticsHandler().apply { handler = context }
+        val statistics = StatisticsHandler().apply { setHandler(context) }
         server.handler = statistics
         server.start()
         val service = OtelJettyMetricsService(telemetry, statistics, MeasuredQueuedThreadPool(pool))
@@ -304,7 +283,7 @@ class OtelJettyMetricsServiceTest {
           "/*",
         )
       }
-    val statistics = StatisticsHandler().apply { handler = context }
+    val statistics = StatisticsHandler().apply { setHandler(context) }
     server.handler = statistics
     var observer: OtelJettyMetricsService? = null
     try {
@@ -313,17 +292,10 @@ class OtelJettyMetricsServiceTest {
       observer = running
       running.startAsync().awaitRunning()
       val mbeans = server.getBean(MBeanContainer::class.java).mBeanServer
-      assertThat(mbeans.queryNames(ObjectName("org.eclipse.jetty.util.thread:type=queuedthreadpool,id=*"), null))
-        .isEmpty()
+      assertThat(mbeans.queryNames(QUEUED_THREAD_POOLS, null)).isEmpty()
       URL("http://localhost:${connector.localPort}/orders/ok").openStream().use { it.read() }
       val jmx = awaitJmxMetrics(reader, setOf("jetty.select.count"))
-      assertThat(jmx.keys)
-        .doesNotContain(
-          "jetty.thread.count",
-          "jetty.thread.limit",
-          "jetty.session.created.count",
-          "jetty.session.duration.sum",
-        )
+      assertThat(jmx.keys).doesNotContain("jetty.thread.count", "jetty.thread.limit", "jetty.session.count")
       val observed = reader.collectAllMetrics().associateBy { it.name }
       assertThat(observed.getValue("jetty.thread.count").instrumentationScopeInfo.name).isEqualTo("misk.jetty")
       assertThat(observed.getValue("jetty.thread.limit").longSumData.points.single().value).isEqualTo(10)
@@ -337,6 +309,10 @@ class OtelJettyMetricsServiceTest {
       server.stop()
       provider.close()
     }
+  }
+
+  private companion object {
+    val QUEUED_THREAD_POOLS = ObjectName("org.eclipse.jetty.util.thread:context=*,type=queuedthreadpool,id=*")
   }
 
   private fun awaitJmxMetrics(reader: InMemoryMetricReader, names: Set<String>): Map<String, MetricData> {

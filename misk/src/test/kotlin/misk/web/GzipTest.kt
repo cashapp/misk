@@ -9,6 +9,7 @@ import misk.testing.MiskTestModule
 import misk.web.actions.WebAction
 import misk.web.jetty.JettyService
 import misk.web.mediatype.MediaTypes
+import okhttp3.Headers.Companion.headersOf
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -34,6 +35,13 @@ internal class GzipTest : AbstractGzipTest() {
     post("/miskhype/16").assertGzipEncoding(gzipped = true)
     post("/miskhype/8").assertGzipEncoding(gzipped = false)
   }
+
+  @Test
+  fun `conditional GET with a gzipped ETag is not modified`() {
+    val etag = get("/etaghype").use { it.header("ETag")!! }
+    assertThat(etag).isEqualTo("\"miskhype--gzip\"")
+    assertThat(revalidate(etag)).isEqualTo(304)
+  }
 }
 
 @MiskTest(startService = true)
@@ -50,6 +58,13 @@ internal class GzipDisabledTest : AbstractGzipTest() {
   fun `POST gzip response body`() {
     post("/miskhype/16").assertGzipEncoding(gzipped = false)
     post("/miskhype/8").assertGzipEncoding(gzipped = false)
+  }
+
+  @Test
+  fun `conditional GET with an ETag is not modified`() {
+    val etag = get("/etaghype").use { it.header("ETag")!! }
+    assertThat(etag).isEqualTo(EtagHypeAction.ETAG)
+    assertThat(revalidate(etag)).isEqualTo(304)
   }
 }
 
@@ -102,6 +117,21 @@ abstract class AbstractGzipTest {
     fun postMiskHype(@PathParam times: Int) = miskHype(times)
   }
 
+  /** Answers 304 when the client already holds the current representation. */
+  class EtagHypeAction @Inject constructor() : WebAction {
+    @Get("/etaghype")
+    @ResponseContentType(MediaTypes.TEXT_PLAIN_UTF8)
+    fun getEtagHype(@RequestHeader("If-None-Match") ifNoneMatch: String?): misk.web.Response<String> {
+      val headers = headersOf("ETag", ETAG)
+      if (ifNoneMatch == ETAG) return misk.web.Response("", headers, statusCode = 304)
+      return misk.web.Response(miskHype(16).joinToString(), headers)
+    }
+
+    companion object {
+      const val ETAG = "\"miskhype\""
+    }
+  }
+
   class CountHypeAction @Inject constructor() : WebAction {
     @Post("/count")
     @RequestContentType(MediaTypes.APPLICATION_JSON)
@@ -124,6 +154,16 @@ abstract class AbstractGzipTest {
     val response = httpClient.newCall(request.build()).execute()
     assertThat(response.code).isEqualTo(200)
     return response
+  }
+
+  /** Sends [etag] back in If-None-Match, as a client revalidating its cached copy does, and returns the status. */
+  fun revalidate(etag: String): Int {
+    val request =
+      Request.Builder()
+        .url(jetty.httpServerUrl.newBuilder().encodedPath("/etaghype").build())
+        .header("If-None-Match", etag)
+        .build()
+    return OkHttpClient().newCall(request).execute().use { it.code }
   }
 
   fun Response.assertGzipEncoding(gzipped: Boolean) {
@@ -160,6 +200,7 @@ abstract class AbstractGzipTest {
       install(WebActionModule.create<MiskHypeGetAction>())
       install(WebActionModule.create<MiskHypePostAction>())
       install(WebActionModule.create<CountHypeAction>())
+      install(WebActionModule.create<EtagHypeAction>())
     }
   }
 
