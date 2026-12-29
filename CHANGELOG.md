@@ -7,6 +7,15 @@ The Changelog consequently will not be updated regularly since releases only inc
 
 Major and breaking changes will still be documented in the Changelog.
 
+Misk tests fail when services fail to start
+===
+
+`@MiskTest(startService = true)` tests now fail when a service fails to start, with that service's error. Since
+September 2024, tests that don't reuse their injector (the default) ignored the failure and ran anyway. Tests that
+didn't touch the failed service passed, and the rest failed with a misleading error such as `DataSource not created:
+did you forget to start the service?`. A suite that passed before may now fail. Fix the service's startup, or stop
+installing that service in the test's module.
+
 Virtual-thread request limits
 ===
 
