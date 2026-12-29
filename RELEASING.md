@@ -14,7 +14,9 @@ and credentials to publish artifacts to Sonatype Nexus Repository (OSSRH)
 # Automated Publishing Workflow
 
 This repository is set up with an automated workflow using GitHub Actions.
-- The workflow is triggered as soon as a pull request is merged into the `master` branch.  
+- The workflow runs on weekdays at 13:00 UTC, and is skipped if `master` has no new commits since the last release
+- To release sooner, open the [Build workflow](https://github.com/cashapp/misk/actions/workflows/Build.yml) and choose
+"Run workflow" on `master`. This needs write access to the repository
 - A `version` number is dynamically generated and assigned to the release
 - The artifacts are published to Sonatype Nexus to a staging repository
 - Sonatype performs various checks and validations on the artifacts

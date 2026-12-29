@@ -2,7 +2,10 @@ package misk.web
 
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import misk.MiskTestingServiceModule
+import misk.exceptions.UnauthenticatedException
 import misk.inject.KAbstractModule
 import misk.logging.LogCollector
 import misk.logging.LogCollectorModule
@@ -16,6 +19,7 @@ import misk.web.interceptors.RequestLoggingInterceptor
 import misk.web.jetty.JettyService
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -63,14 +67,49 @@ internal class WebSocketsTest {
     assertThat(logCollector.takeMessages(RequestLoggingInterceptor::class)).isEmpty()
   }
 
+  @Test
+  fun `rejected upgrade returns the error status`() {
+    assertEquals(401, upgradeStatus("/unauthenticated"))
+  }
+
+  @Test
+  fun `upgrade without a matching action is refused`() {
+    assertEquals(503, upgradeStatus("/no-such-web-socket"))
+  }
+
+  private fun upgradeStatus(path: String): Int {
+    val status = CompletableFuture<Int>()
+    val statusListener =
+      object : okhttp3.WebSocketListener() {
+        override fun onOpen(webSocket: okhttp3.WebSocket, response: Response) {
+          status.complete(response.code)
+          webSocket.cancel()
+        }
+
+        override fun onFailure(webSocket: okhttp3.WebSocket, t: Throwable, response: Response?) {
+          if (response != null) status.complete(response.code) else status.completeExceptionally(t)
+        }
+      }
+    val request = Request.Builder().url(jettyService.httpServerUrl.resolve(path)!!).build()
+    OkHttpClient().newWebSocket(request, statusListener)
+    return status.get(5, TimeUnit.SECONDS)
+  }
+
   class TestModule : KAbstractModule() {
     override fun configure() {
       install(WebServerTestingModule())
       install(MiskTestingServiceModule())
       install(LogCollectorModule())
       install(WebActionModule.create<EchoWebSocket>())
+      install(WebActionModule.create<UnauthenticatedWebSocket>())
     }
   }
+}
+
+@Singleton
+class UnauthenticatedWebSocket @Inject constructor() : WebAction {
+  @ConnectWebSocket("/unauthenticated")
+  fun connect(@Suppress("UNUSED_PARAMETER") webSocket: WebSocket): WebSocketListener = throw UnauthenticatedException()
 }
 
 @Singleton
