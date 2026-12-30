@@ -123,8 +123,56 @@ internal class MediaRangeTest {
   }
 
   @Test
-  fun charsetInExtensions() {
-    assertFailsWith<IllegalArgumentException> { MediaRange.parse("text/html;q=0.4;charset=utf-8") }
+  fun charsetAfterQualityFactor() {
+    val mediaRange = MediaRange.parse("text/html;q=0.4;charset=utf-8")
+    assertThat(mediaRange.type).isEqualTo("text")
+    assertThat(mediaRange.subtype).isEqualTo("html")
+    assertThat(mediaRange.qualityFactor).isCloseTo(0.4, Offset.offset(0.01))
+    assertThat(mediaRange.charset).isEqualTo(Charsets.UTF_8)
+  }
+
+  @Test
+  fun qualityFactorOutOfRange() {
+    assertFailsWith<IllegalArgumentException> { MediaRange.parse("text/plain;q=7") }
+    assertFailsWith<IllegalArgumentException> { MediaRange.parse("text/plain;q=-0.1") }
+    assertFailsWith<IllegalArgumentException> { MediaRange.parse("text/plain;q=NaN") }
+  }
+
+  @Test
+  fun caseInsensitiveTypeSubtypeAndParameterNames() {
+    val mediaRange = MediaRange.parse("Text/HTML;Charset=UTF-8;Q=0.5;Level=High")
+    assertThat(mediaRange.type).isEqualTo("text")
+    assertThat(mediaRange.subtype).isEqualTo("html")
+    assertThat(mediaRange.charset).isEqualTo(Charsets.UTF_8)
+    assertThat(mediaRange.qualityFactor).isCloseTo(0.5, Offset.offset(0.01))
+    assertThat(mediaRange.parameters).isEmpty()
+    assertThat(mediaRange.extensions).containsExactly("level" to "High")
+
+    val jsonRange = MediaRange.parse("Application/JSON")
+    assertThat(jsonRange.matcher("application/json".toMediaTypeOrNull()!!)).isNotNull()
+
+    val charsetRange = MediaRange.parse("application/json;Charset=utf-16")
+    assertThat(charsetRange.matcher("application/json;charset=utf-8".toMediaTypeOrNull()!!)).isNull()
+  }
+
+  @Test
+  fun quotedParameterValuesAndQuotedPairs() {
+    val charsetQuoted = MediaRange.parse("text/plain;charset=\"utf-8\"")
+    assertThat(charsetQuoted.charset).isEqualTo(Charsets.UTF_8)
+
+    val semicolonQuoted = MediaRange.parse("text/plain;foo=\"a;b\";bar=\"c=d\";esc=\"x\\\"y\\\\z\"")
+    assertThat(semicolonQuoted.parameters).containsExactly("foo" to "a;b", "bar" to "c=d", "esc" to "x\"y\\z")
+
+    val ranges = MediaRange.parseRanges("text/plain;foo=\"a,b\", text/html")
+    assertThat(ranges).hasSize(2)
+    assertThat(ranges[0].type).isEqualTo("text")
+    assertThat(ranges[0].subtype).isEqualTo("plain")
+    assertThat(ranges[0].parameters).containsExactly("foo" to "a,b")
+    assertThat(ranges[1].type).isEqualTo("text")
+    assertThat(ranges[1].subtype).isEqualTo("html")
+
+    assertFailsWith<IllegalArgumentException> { MediaRange.parse("text/plain;foo=\"unterminated") }
+    assertFailsWith<IllegalArgumentException> { MediaRange.parse("text/plain;foo=\"a\"trailing") }
   }
 
   @Test
