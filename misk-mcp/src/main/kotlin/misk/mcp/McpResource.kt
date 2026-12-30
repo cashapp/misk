@@ -1,8 +1,8 @@
 package misk.mcp
 
-import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
-import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceResult
 import misk.annotation.ExperimentalMiskApi
+import misk.mcp.protocol.ReadResourceRequest
+import misk.mcp.protocol.ReadResourceResult
 
 /**
  * Abstraction for a resource in the Model Context Protocol (MCP) specification.
@@ -129,7 +129,8 @@ interface McpResource {
    *
    * @param request The incoming resource read request containing URI and metadata
    * @return The resource content with appropriate MIME type and encoding
-   * @throws Exception if the resource access fails catastrophically
+   * @throws misk.mcp.protocol.McpException to end the request with that JSON-RPC error. Any other exception ends it
+   *   with `-32603`.
    */
   suspend fun handler(request: ReadResourceRequest): ReadResourceResult
 }
