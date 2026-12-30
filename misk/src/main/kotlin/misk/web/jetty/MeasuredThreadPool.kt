@@ -40,3 +40,18 @@ class MeasuredThreadPoolExecutor(private val threadPool: ThreadPoolExecutor) : M
 
   override fun queueSize(): Int = threadPool.queue.size
 }
+
+/**
+ * A [MeasuredThreadPool] for a [BoundedVirtualThreadExecutor], reported as a fixed pool of
+ * [BoundedVirtualThreadExecutor.maxRunning] threads so utilization is the share of that limit in use.
+ */
+internal class MeasuredBoundedVirtualThreadExecutor(private val executor: BoundedVirtualThreadExecutor) :
+  MeasuredThreadPool {
+  override fun poolSize(): Int = executor.maxRunning
+
+  override fun activeCount(): Int = executor.activeCount
+
+  override fun maxPoolSize(): Int = executor.maxRunning
+
+  override fun queueSize(): Int = executor.queuedTaskCount
+}

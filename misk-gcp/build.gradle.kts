@@ -130,6 +130,12 @@ dependencies {
   testFixturesImplementation(project(":misk-logging"))
   testFixturesImplementation(project(":wisp:wisp-moshi"))
   testFixturesImplementation(project(":misk"))
+
+  constraints {
+    implementation(libs.conscrypt) {
+      because("the Google Cloud clients bring conscrypt 2.5.2 and 2.6.2, which are vulnerable to CVE-2026-132784")
+    }
+  }
 }
 
 mavenPublishing {

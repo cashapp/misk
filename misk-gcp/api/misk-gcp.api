@@ -152,9 +152,11 @@ public final class misk/cloud/gcp/spanner/GoogleSpannerModule : misk/inject/KAbs
 	public final fun provideCloudSpanner (Lmisk/cloud/gcp/spanner/SpannerConfig;)Lcom/google/cloud/spanner/Spanner;
 }
 
-public final class misk/cloud/gcp/spanner/GoogleSpannerService : com/google/common/util/concurrent/AbstractIdleService {
+public final class misk/cloud/gcp/spanner/GoogleSpannerService : com/google/common/util/concurrent/AbstractIdleService, com/google/inject/Provider {
 	public static final field Companion Lmisk/cloud/gcp/spanner/GoogleSpannerService$Companion;
-	public fun <init> (Lcom/google/cloud/spanner/Spanner;)V
+	public fun <init> (Lmisk/cloud/gcp/spanner/SpannerConfig;)V
+	public fun get ()Lcom/google/cloud/spanner/Spanner;
+	public synthetic fun get ()Ljava/lang/Object;
 }
 
 public final class misk/cloud/gcp/spanner/GoogleSpannerService$Companion {

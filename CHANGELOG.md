@@ -7,6 +7,25 @@ The Changelog consequently will not be updated regularly since releases only inc
 
 Major and breaking changes will still be documented in the Changelog.
 
+Misk tests fail when services fail to start
+===
+
+`@MiskTest(startService = true)` tests now fail when a service fails to start, with that service's error. Since
+September 2024, tests that don't reuse their injector (the default) ignored the failure and ran anyway. Tests that
+didn't touch the failed service passed, and the rest failed with a misleading error such as `DataSource not created:
+did you forget to start the service?`. A suite that passed before may now fail. Fix the service's startup, or stop
+installing that service in the test's module.
+
+Virtual-thread request limits
+===
+
+With `use_virtual_threads: true`, Jetty no longer runs an unlimited number of requests at once. Each request still gets
+a new virtual thread, now named `jetty-virtual-thread-N`, but at most `jetty_max_thread_pool_size` (default 200) run at
+once and at most `jetty_max_thread_pool_queue_size` (default 300) more wait. Jetty rejects the rest the same way it does
+when the platform thread pool is full. The `jetty_thread_pool_*` metrics now report these limits instead of the
+platform pool's threads. Services that turned on virtual threads to run more concurrent requests should raise
+`jetty_max_thread_pool_size`.
+
 Vitess exception metric labels
 ===
 

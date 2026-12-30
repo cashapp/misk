@@ -14,6 +14,7 @@ import jakarta.inject.Singleton
 import jakarta.servlet.http.HttpServlet
 import jakarta.servlet.http.HttpServletRequest
 import java.io.IOException
+import java.time.Duration
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.BlockingQueue
 import java.util.concurrent.SynchronousQueue
@@ -87,10 +88,12 @@ import misk.web.interceptors.RequestLoggingTransformer
 import misk.web.interceptors.TracingInterceptor
 import misk.web.interceptors.hooks.RequestResponseHook
 import misk.web.interceptors.hooks.RequestResponseLoggingHook
+import misk.web.jetty.BoundedVirtualThreadExecutor
 import misk.web.jetty.JettyConnectionMetricsCollector
 import misk.web.jetty.JettyService
 import misk.web.jetty.JettyThreadPoolHealthCheck
 import misk.web.jetty.JettyThreadPoolMetricsCollector
+import misk.web.jetty.MeasuredBoundedVirtualThreadExecutor
 import misk.web.jetty.MeasuredQueuedThreadPool
 import misk.web.jetty.MeasuredThreadPool
 import misk.web.jetty.MeasuredThreadPoolExecutor
@@ -288,6 +291,7 @@ constructor(private val config: WebConfig, private val jettyDependsOn: List<Key<
     val maxThreads = config.jetty_max_thread_pool_size
     val minThreads = min(config.jetty_min_thread_pool_size, maxThreads)
     val idleTimeout = 60_000
+    val virtualThreadsExecutor = newVirtualThreadsExecutor()
     if (config.jetty_max_thread_pool_queue_size > 0) {
       val threadPool =
         QueuedThreadPool(
@@ -296,22 +300,24 @@ constructor(private val config: WebConfig, private val jettyDependsOn: List<Key<
           idleTimeout,
           provideThreadPoolQueue(getProvider(ThreadPoolQueueMetrics::class.java)),
         )
-      if (config.use_virtual_threads && VirtualThreads.areSupported()) {
-        threadPool.virtualThreadsExecutor = VirtualThreads.getDefaultVirtualThreadsExecutor()
-      }
+      virtualThreadsExecutor?.let { threadPool.virtualThreadsExecutor = it }
       threadPool.name = "jetty-thread"
       bind<ThreadPool>().toInstance(threadPool)
-      bind<MeasuredThreadPool>().toInstance(MeasuredQueuedThreadPool(threadPool))
+      bind<MeasuredThreadPool>()
+        .toInstance(
+          virtualThreadsExecutor?.let(::MeasuredBoundedVirtualThreadExecutor) ?: MeasuredQueuedThreadPool(threadPool)
+        )
     } else {
       val executor =
         ThreadPoolExecutor(minThreads, maxThreads, idleTimeout.toLong(), TimeUnit.MILLISECONDS, SynchronousQueue())
       val threadPool = ExecutorThreadPool(executor)
       threadPool.name = "jetty-thread"
-      if (config.use_virtual_threads && VirtualThreads.areSupported()) {
-        threadPool.virtualThreadsExecutor = VirtualThreads.getDefaultVirtualThreadsExecutor()
-      }
+      virtualThreadsExecutor?.let { threadPool.virtualThreadsExecutor = it }
       bind<ThreadPool>().toInstance(threadPool)
-      bind<MeasuredThreadPool>().toInstance(MeasuredThreadPoolExecutor(executor))
+      bind<MeasuredThreadPool>()
+        .toInstance(
+          virtualThreadsExecutor?.let(::MeasuredBoundedVirtualThreadExecutor) ?: MeasuredThreadPoolExecutor(executor)
+        )
     }
     if (config.enable_thread_pool_health_check) {
       multibind<HealthCheck>().to<JettyThreadPoolHealthCheck>()
@@ -350,6 +356,30 @@ constructor(private val config: WebConfig, private val jettyDependsOn: List<Key<
     } else {
       queueFactory.forTesting(queueName, ExplicitReleaseDelayQueue())
     }
+  }
+
+  /**
+   * Jetty runs each request on its own virtual thread from this executor, with the same limits as the platform thread
+   * pool: [WebConfig.jetty_max_thread_pool_size] requests run at once and [WebConfig.jetty_max_thread_pool_queue_size]
+   * more wait. Jetty rejects the rest the way it does when the platform pool is full.
+   */
+  private fun newVirtualThreadsExecutor(): BoundedVirtualThreadExecutor? {
+    if (!config.use_virtual_threads || !VirtualThreads.areSupported()) return null
+
+    val onQueueWait: (Duration) -> Unit =
+      if (config.enable_thread_pool_queue_metrics) {
+        val metrics = getProvider(ThreadPoolQueueMetrics::class.java)
+        ({ queueWait -> metrics.get().recordQueueLatency(queueWait) })
+      } else {
+        {}
+      }
+
+    return BoundedVirtualThreadExecutor(
+      namePrefix = "jetty-virtual-thread-",
+      maxRunning = config.jetty_max_thread_pool_size,
+      queueLimit = maxOf(0, config.jetty_max_thread_pool_queue_size),
+      onQueueWait = onQueueWait,
+    )
   }
 
   private fun provideThreadPoolQueue(metrics: Provider<ThreadPoolQueueMetrics>): BlockingQueue<Runnable> {

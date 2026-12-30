@@ -71,6 +71,12 @@ dependencies {
   testFixturesImplementation(libs.tinkGcpkms)
   testFixturesImplementation(project(":misk-logging"))
   testFixturesImplementation(project(":misk"))
+
+  constraints {
+    implementation(libs.conscrypt) {
+      because("google-cloud-kms (via tink-gcpkms) brings conscrypt 2.5.2, which is vulnerable to CVE-2026-132784")
+    }
+  }
 }
 
 mavenPublishing {

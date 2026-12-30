@@ -15,6 +15,10 @@ dependencies {
   implementation(libs.slf4jApi)
   implementation(libs.tracingDatadog)
   implementation(project(":misk-logging"))
+
+  testImplementation(libs.assertj)
+  testImplementation(libs.junitApi)
+  testImplementation(libs.okHttp)
 }
 
 mavenPublishing {

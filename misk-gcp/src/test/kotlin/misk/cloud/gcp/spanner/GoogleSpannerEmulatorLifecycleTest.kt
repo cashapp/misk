@@ -49,12 +49,14 @@ class GoogleSpannerEmulatorLifecycleTest {
       .build()
   val dockerClient: DockerClient = DockerClientImpl.getInstance(defaultDockerClientConfig, httpClient)
 
-  val spannerClient: Spanner =
+  // Built on first use: the SDK probes the emulator as it builds the client, which is before the emulator starts.
+  val spannerClient: Spanner by lazy {
     SpannerOptions.newBuilder()
       .setProjectId(spannerConfig.project_id)
       .setEmulatorHost("${spannerConfig.emulator.hostname}:${spannerConfig.emulator.port}")
       .build()
       .service
+  }
 
   @Nested
   inner class `#startUp` {

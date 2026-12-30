@@ -16,10 +16,12 @@ import misk.redis.lettuce.FunctionCodeLoader
 import misk.redis.lettuce.NonEssentialRedisClient
 import misk.redis.lettuce.RedisConfig
 import misk.redis.lettuce.RedisReplicationGroupConfig
+import misk.redis.lettuce.aclUsername
 import misk.redis.lettuce.connectionProviderTypeLiteral
 import misk.redis.lettuce.metrics.RedisClientMetrics
 import misk.redis.lettuce.redisUri
 import misk.redis.lettuce.thenComposeUsing
+import misk.redis.lettuce.withCredentials
 import misk.redis2.metrics.RedisClientMetricsCommandLatencyRecorder
 
 /**
@@ -63,12 +65,13 @@ internal constructor(
 
       val redisClientMetricsProvider = getProvider(RedisClientMetrics::class.java)
 
+      val username = aclUsername(replicationGroupConfig.redis_auth_username, replicationGroupConfig.redis_auth_password)
       val redisPrimaryUri = redisUri {
         with(replicationGroupConfig.writer_endpoint) {
           withHost(hostname.takeIf { it.isNotBlank() } ?: "localhost")
           withPort(port)
         }
-        withPassword(replicationGroupConfig.redis_auth_password.toCharArray())
+        withCredentials(username, replicationGroupConfig.redis_auth_password)
         withSsl(replicationGroupConfig.use_ssl)
       }
 
@@ -140,6 +143,7 @@ internal constructor(
             nodeConfig = writer_endpoint,
             codec = codec,
             useSsl = use_ssl,
+            username = username,
             password = redis_auth_password.takeIf { it.isNotBlank() },
             annotation = qualifier,
           )
@@ -157,6 +161,7 @@ internal constructor(
             nodeConfig = reader_endpoint ?: writer_endpoint,
             codec = codec,
             useSsl = use_ssl,
+            username = username,
             password = redis_auth_password.takeIf { it.isNotBlank() },
             annotation = qualifier,
           )

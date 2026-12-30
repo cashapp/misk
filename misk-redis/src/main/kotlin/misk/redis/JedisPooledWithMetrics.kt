@@ -61,6 +61,7 @@ private fun createJedisClientConfig(
   return DefaultJedisClientConfig.builder()
     .connectionTimeoutMillis(replicationGroupConfig.timeout_ms)
     .socketTimeoutMillis(replicationGroupConfig.timeout_ms)
+    .user(aclUsername(replicationGroupConfig.redis_auth_username, replicationGroupConfig.redis_auth_password))
     .password(
       replicationGroupConfig.redis_auth_password.ifEmpty {
         check(!requiresPassword) {

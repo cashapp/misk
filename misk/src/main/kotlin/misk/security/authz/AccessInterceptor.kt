@@ -6,47 +6,32 @@ import misk.Action
 import misk.ApplicationInterceptor
 import misk.Chain
 import misk.MiskCaller
+import misk.annotation.ExperimentalMiskApi
 import misk.exceptions.UnauthenticatedException
 import misk.exceptions.UnauthorizedException
 import misk.logging.getLogger
 import misk.scope.ActionScoped
 
+// The constructor is private. misk.api lists a public synthetic constructor only because the nested Factory calls it;
+// Kotlin and Java source cannot call synthetic members, so changing its parameters breaks no caller.
+@OptIn(ExperimentalMiskApi::class)
 class AccessInterceptor
-private constructor(
-  val allowedServices: Set<String>,
-  val allowedCapabilities: Set<String>,
-  private val caller: ActionScoped<MiskCaller?>,
-  private val allowAnyService: Boolean,
-  private val excludeFromAllowAnyService: Set<String>,
-  private val allowAnyUser: Boolean,
-) : ApplicationInterceptor {
+private constructor(private val policy: AccessAnnotationPolicy, private val caller: ActionScoped<MiskCaller?>) :
+  ApplicationInterceptor {
+  val allowedServices: Set<String>
+    get() = policy.allowedServices
+
+  val allowedCapabilities: Set<String>
+    get() = policy.allowedCapabilities
+
   override fun intercept(chain: Chain): Any {
     val caller = caller.get() ?: throw UnauthenticatedException()
-    if (!isAuthorized(caller)) {
+    if (!policy.isAuthorized(caller)) {
       logger.warn { "$caller is not allowed to access ${chain.action}" }
       throw UnauthorizedException()
     }
 
     return chain.proceed(chain.args)
-  }
-
-  /** Check whether the caller is allowed to access this endpoint */
-  private fun isAuthorized(caller: MiskCaller): Boolean {
-    if (caller.allowAll) return true
-
-    // Deny if we don't have any requirements on service or capability
-    if (allowedServices.isEmpty() && allowedCapabilities.isEmpty() && !allowAnyService && !allowAnyUser) return false
-
-    if (allowAnyService && caller.service != null && !excludeFromAllowAnyService.contains(caller.service)) {
-      return true
-    }
-
-    if (allowAnyUser && caller.user != null) {
-      return true
-    }
-
-    // Allow if the caller has provided an allowed capability
-    return caller.hasCapability(allowedCapabilities) || caller.isService(allowedServices)
   }
 
   internal class Factory
@@ -58,13 +43,7 @@ private constructor(
   ) : ApplicationInterceptor.Factory {
     override fun create(action: Action): ApplicationInterceptor? {
       // Gather all of the access annotations on this action.
-      val actionEntries = mutableListOf<AccessAnnotationEntry>()
-      for (annotation in action.function.annotations) when {
-        annotation is Authenticated -> actionEntries += annotation.toAccessAnnotationEntry()
-        registeredEntries.find { it.annotation == annotation.annotationClass } != null -> {
-          actionEntries += registeredEntries.find { it.annotation == annotation.annotationClass }!!
-        }
-      }
+      val actionEntries = AccessAnnotationPolicy.entriesFor(action.function.annotations, registeredEntries)
 
       // Do not intercept if this action is explicitly marked as unauthenticated.
       if (action.hasAnnotation<Unauthenticated>()) {
@@ -129,33 +108,16 @@ private constructor(
 
       // Return an interceptor representing the union of the capabilities/services of all
       // annotations.
-      val allowedServices = actionEntries.flatMap { it.services }.toSet()
-      val allowedCapabilities = actionEntries.flatMap { it.capabilities }.toSet()
+      val policy = AccessAnnotationPolicy(actionEntries, excludeFromAllowAnyService.toSet())
 
-      if (!allowAnyService && allowedServices.isEmpty() && !allowAnyUser && allowedCapabilities.isEmpty()) {
+      if (policy.deniesAll) {
         logger.warn {
           "${action.name}::${action.function.name}() has an empty set of allowed services and capabilities. Access will be denied. This method of allowing all services and users has been removed, use explicit boolean parameters allowAnyService or allowAnyUser instead."
         }
       }
 
-      return AccessInterceptor(
-        allowedServices,
-        allowedCapabilities,
-        caller,
-        allowAnyService,
-        excludeFromAllowAnyService.toSet(),
-        allowAnyUser,
-      )
+      return AccessInterceptor(policy, caller)
     }
-
-    private fun Authenticated.toAccessAnnotationEntry() =
-      AccessAnnotationEntry(
-        annotation = Authenticated::class,
-        services = services.toList(),
-        capabilities = capabilities.toList(),
-        allowAnyService = allowAnyService,
-        allowAnyUser = allowAnyUser,
-      )
 
     private inline fun <reified T : Annotation> Action.hasAnnotation() =
       function.annotations.any { it.annotationClass == T::class }
