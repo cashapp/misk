@@ -21,7 +21,21 @@ internal class RequestBodyFeatureBinding(
   private val unmarshallerFactories: List<Unmarshaller.Factory>,
 ) : FeatureBinding {
   override fun beforeCall(subject: Subject) {
-    val contentType = subject.httpCall.requestHeaders["Content-Type"]
+    val unmarshaller = findUnmarshaller(subject.httpCall.requestHeaders["Content-Type"])
+    val requestBody = subject.httpCall.takeRequestBody()!!
+    val value =
+      try {
+        unmarshaller.unmarshal(subject.httpCall.requestHeaders, requestBody)
+      } catch (e: IOException) {
+        throw RequestBodyException(e)
+      }
+    if (value == null && !parameter.type.isMarkedNullable) {
+      throw BadRequestException("Can't parse request: body must not be null")
+    }
+    subject.setParameter(parameter, value)
+  }
+
+  private fun findUnmarshaller(contentType: String?): Unmarshaller {
     val mediaType = contentType?.toMediaTypeOrNull()
     val unmarshaller =
       mediaType?.let { type -> unmarshallerFactories.firstNotNullOfOrNull { it.create(type, parameter.type) } }
@@ -36,15 +50,7 @@ internal class RequestBodyFeatureBinding(
         throw IllegalStateException("Can't parse request as $contentType")
       }
     }
-
-    val requestBody = subject.httpCall.takeRequestBody()!!
-    val value =
-      try {
-        unmarshaller.unmarshal(subject.httpCall.requestHeaders, requestBody)
-      } catch (e: IOException) {
-        throw RequestBodyException(e)
-      }
-    subject.setParameter(parameter, value)
+    return unmarshaller
   }
 
   @Singleton

@@ -7,6 +7,7 @@ import com.squareup.protos.test.parsing.RequiredFieldMessage
 import jakarta.inject.Inject
 import java.net.HttpURLConnection.HTTP_BAD_REQUEST
 import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
+import java.net.Socket
 import misk.MiskTestingServiceModule
 import misk.inject.KAbstractModule
 import misk.moshi.MoshiAdapterModule
@@ -28,12 +29,12 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 /**
- * Tests that JSON parsing exceptions caused by the request (JsonDataException, and Wire's IllegalStateException for
- * missing required fields) are properly mapped to HTTP 400 Bad Request responses.
- *
- * Note: JsonEncodingException extends IOException and is already handled by RequestBodyFeatureBinding.
+ * Tests that JSON request bodies the server can't use are mapped to HTTP 400 Bad Request responses, and that failures
+ * the client's JSON didn't cause are not.
  */
 @MiskTest(startService = true)
 internal class JsonRequestBodyExceptionTest {
@@ -52,6 +53,50 @@ internal class JsonRequestBodyExceptionTest {
     val invalidJson = """{"name": "test", "count": "not-a-number"}"""
     val response = postJson("/echo", invalidJson)
     assertThat(response.code).isEqualTo(HTTP_BAD_REQUEST)
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = ["", """{"name":""", "hello"])
+  fun `empty, truncated, or malformed JSON returns 400 Bad Request`(body: String) {
+    val response = postJson("/echo", body)
+    assertThat(response.code).isEqualTo(HTTP_BAD_REQUEST)
+    assertThat(response.body.string()).isEqualTo("Can't parse request")
+  }
+
+  @Test
+  fun `client that stops sending partway through the JSON gets 499`() {
+    val url = jettyService.httpServerUrl
+    val statusLine =
+      Socket(url.host, url.port).use { socket ->
+        val request =
+          """
+          |POST /echo HTTP/1.1
+          |Host: ${url.host}
+          |Content-Type: application/json
+          |Content-Length: 100
+          |
+          |{"name":
+          """
+            .trimMargin()
+            .replace("\n", "\r\n")
+        socket.getOutputStream().write(request.toByteArray())
+        socket.shutdownOutput()
+        socket.getInputStream().bufferedReader().readLine()
+      }
+    assertThat(statusLine).startsWith("HTTP/1.1 499")
+  }
+
+  @Test
+  fun `null JSON for a non-null request body returns 400 Bad Request`() {
+    val response = postJson("/echo", "null")
+    assertThat(response.code).isEqualTo(HTTP_BAD_REQUEST)
+    assertThat(response.body.string()).isEqualTo("Can't parse request: body must not be null")
+  }
+
+  @Test
+  fun `null JSON for a nullable request body returns 200 OK`() {
+    val response = postJson("/echo-nullable", "null")
+    assertThat(response.code).isEqualTo(200)
   }
 
   @Test
@@ -95,6 +140,15 @@ internal class JsonRequestBodyExceptionTest {
     }
   }
 
+  class EchoNullableAction @Inject constructor() : WebAction {
+    @Post("/echo-nullable")
+    @RequestContentType(MediaTypes.APPLICATION_JSON)
+    @ResponseContentType(MediaTypes.APPLICATION_JSON)
+    fun echo(@RequestBody request: EchoRequest?): EchoRequest {
+      return request ?: EchoRequest("default", 0)
+    }
+  }
+
   class EchoProtoAction @Inject constructor() : WebAction {
     @Post("/echo-proto")
     @RequestContentType(MediaTypes.APPLICATION_JSON)
@@ -126,6 +180,7 @@ internal class JsonRequestBodyExceptionTest {
       install(WebServerTestingModule())
       install(MiskTestingServiceModule())
       install(WebActionModule.create<EchoAction>())
+      install(WebActionModule.create<EchoNullableAction>())
       install(WebActionModule.create<EchoProtoAction>())
       install(WebActionModule.create<BrokenAdapterAction>())
       install(MoshiAdapterModule<BrokenAdapterRequest>(BrokenAdapter))
