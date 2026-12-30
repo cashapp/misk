@@ -7,10 +7,14 @@ import misk.logging.getLogger
 import misk.scope.ActionScoped
 import misk.security.authz.Unauthenticated
 import misk.web.BoundActionMatch
+import misk.web.Delete
+import misk.web.DispatchMechanism
 import misk.web.Get
 import misk.web.HttpCall
+import misk.web.Patch
 import misk.web.PathParam
 import misk.web.Post
+import misk.web.Put
 import misk.web.RequestContentType
 import misk.web.Response
 import misk.web.ResponseBody
@@ -18,6 +22,7 @@ import misk.web.ResponseContentType
 import misk.web.jetty.WebActionsServlet
 import misk.web.mediatype.MediaTypes
 import misk.web.toResponseBody
+import okhttp3.Headers
 import okhttp3.Headers.Companion.headersOf
 
 @Singleton
@@ -29,6 +34,9 @@ internal constructor(
 ) : WebAction {
   @Get("/{path:.*}")
   @Post("/{path:.*}")
+  @Put("/{path:.*}")
+  @Patch("/{path:.*}")
+  @Delete("/{path:.*}")
   @RequestContentType(MediaTypes.ALL)
   @ResponseContentType(MediaTypes.ALL)
   @Unauthenticated
@@ -37,21 +45,45 @@ internal constructor(
     val httpMethod = httpCall.dispatchMechanism.method
     val alternativeActions = urlOnlyMatches(httpCall)
     // If there are any actions that match on URL the client is likely using the wrong
-    // content type or the wrong method, so we'll return a 405 (wrong method) or
-    // 415 (wrong media type).
+    // content type or the wrong method, so we'll return a 405 (wrong method), 406 (the
+    // response type isn't acceptable) or 415 (wrong request media type).
     val statusCode =
       when {
         alternativeActions.isEmpty() -> 404
         alternativeActions.none { it.action.action.dispatchMechanism.method == httpMethod } -> 405
+        alternativeActions.any { it.matchesMethodAndContentType(httpCall) } -> 406
         else -> 415
       }
+    val headers =
+      Headers.Builder()
+        .add("Content-Type", MediaTypes.TEXT_PLAIN_UTF8)
+        .apply { if (statusCode == 405) add("Allow", allowedMethods(alternativeActions)) }
+        .build()
 
     return Response(
       body = notFoundMessage(path, alternativeActions, httpCall).toResponseBody(),
-      headers = headersOf("Content-Type", MediaTypes.TEXT_PLAIN_UTF8),
+      headers = headers,
       statusCode = statusCode,
     )
   }
+
+  /** Returns true if only the `Accept` header can have kept this action from handling the call. */
+  private fun BoundActionMatch.matchesMethodAndContentType(httpCall: HttpCall): Boolean {
+    val candidate = action.action
+    if (candidate.dispatchMechanism != httpCall.dispatchMechanism) return false
+    val contentType = httpCall.contentType() ?: return true
+    return candidate.acceptedMediaRanges.any { it.matcher(contentType) != null }
+  }
+
+  private fun allowedMethods(alternativeActions: List<BoundActionMatch>): String =
+    alternativeActions
+      .flatMap {
+        val dispatchMechanism = it.action.action.dispatchMechanism
+        // HEAD requests are dispatched to GET actions.
+        if (dispatchMechanism == DispatchMechanism.GET) listOf("GET", "HEAD") else listOf(dispatchMechanism.method)
+      }
+      .distinct()
+      .joinToString()
 
   /**
    * Generates a message for a client that hints what may have been wrong with their request.

@@ -8,7 +8,9 @@ import misk.inject.KAbstractModule
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
 import misk.web.BoundAction
+import misk.web.Get
 import misk.web.Post
+import misk.web.Put
 import misk.web.RequestBody
 import misk.web.RequestContentType
 import misk.web.ResponseContentType
@@ -24,6 +26,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 @MiskTest(startService = true)
 class NotFoundActionTest {
@@ -110,6 +114,7 @@ class NotFoundActionTest {
     val wrongMethod = get("/echo", plainTextMediaType)
     val response = httpClient.newCall(wrongMethod).execute()
     assertThat(response.code).isEqualTo(405)
+    assertThat(response.headers("Allow")).containsExactly("POST")
     assertThat(response.body!!.source().readUtf8())
       .isEqualTo(
         """
@@ -156,7 +161,7 @@ class NotFoundActionTest {
   fun responseMessageSuggestsAcceptType() {
     val wrongAccept = post("/echo", plainTextMediaType, "hello", weirdMediaType)
     val response = httpClient.newCall(wrongAccept).execute()
-    assertThat(response.code).isEqualTo(415)
+    assertThat(response.code).isEqualTo(406)
     assertThat(response.body!!.source().readUtf8())
       .isEqualTo(
         """
@@ -174,6 +179,37 @@ class NotFoundActionTest {
         |"""
           .trimMargin()
       )
+  }
+
+  @Test
+  fun wrongContentTypeAndAcceptIsUnsupportedMediaType() {
+    val request = post("/echo", weirdMediaType, "hello", weirdMediaType)
+    val response = httpClient.newCall(request).execute()
+    assertThat(response.code).isEqualTo(415)
+    assertThat(response.header("Allow")).isNull()
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = ["PUT", "PATCH", "DELETE"])
+  fun otherMethodsReturnMethodNotAllowed(method: String) {
+    val response = httpClient.newCall(request(method, "/echo")).execute()
+    assertThat(response.code).isEqualTo(405)
+    assertThat(response.headers("Allow")).containsExactly("POST")
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = ["PUT", "PATCH", "DELETE"])
+  fun otherMethodsPathNotFound(method: String) {
+    val response = httpClient.newCall(request(method, "/unknown")).execute()
+    assertThat(response.code).isEqualTo(404)
+    assertThat(response.header("Allow")).isNull()
+  }
+
+  @Test
+  fun allowListsEveryMethodOfThePath() {
+    val response = httpClient.newCall(request("DELETE", "/item")).execute()
+    assertThat(response.code).isEqualTo(405)
+    assertThat(response.headers("Allow")).containsExactly("GET, HEAD, PUT")
   }
 
   @Test
@@ -208,6 +244,13 @@ class NotFoundActionTest {
       .build()
   }
 
+  private fun request(method: String, path: String): Request {
+    return Request.Builder()
+      .method(method, "hello".toRequestBody(plainTextMediaType))
+      .url(jettyService.httpServerUrl.newBuilder().encodedPath(path).build())
+      .build()
+  }
+
   private fun post(
     path: String,
     contentType: MediaType,
@@ -231,6 +274,7 @@ class NotFoundActionTest {
       install(MiskTestingServiceModule())
       install(WebActionModule.create<EchoAction>())
       install(WebActionModule.create<EchoFooAction>())
+      install(WebActionModule.create<ItemAction>())
     }
   }
 
@@ -248,5 +292,13 @@ class NotFoundActionTest {
     @RequestContentType(MediaTypes.TEXT_PLAIN_UTF8)
     @ResponseContentType(MediaTypes.TEXT_PLAIN_UTF8)
     fun echo(@RequestBody body: String): String = "foo $body"
+  }
+
+  private class ItemAction @Inject constructor() : WebAction {
+    @Get("/item")
+    @Put("/item")
+    @RequestContentType(MediaTypes.ALL)
+    @ResponseContentType(MediaTypes.TEXT_PLAIN_UTF8)
+    fun item(): String = "item"
   }
 }
