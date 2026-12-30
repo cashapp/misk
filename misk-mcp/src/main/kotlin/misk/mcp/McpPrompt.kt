@@ -2,9 +2,9 @@ package misk.mcp
 
 import misk.annotation.ExperimentalMiskApi
 import misk.mcp.protocol.GetPromptRequest
-import misk.mcp.protocol.GetPromptResult
 import misk.mcp.protocol.Icon
 import misk.mcp.protocol.PromptArgument
+import misk.mcp.protocol.PromptResponse
 
 /**
  * Abstraction for a prompt in the Model Context Protocol (MCP) specification.
@@ -139,9 +139,10 @@ interface McpPrompt {
    * and provide meaningful default behavior when possible.
    *
    * @param request The incoming prompt request containing arguments and metadata
-   * @return The generated prompt result with messages and content
+   * @return The generated prompt result with messages and content, or [misk.mcp.inputRequired]'s result to ask the
+   *   client for more input
    * @throws misk.mcp.protocol.McpException to end the request with that JSON-RPC error. Any other exception ends it
    *   with `-32603`.
    */
-  suspend fun handler(request: GetPromptRequest): GetPromptResult
+  suspend fun handler(request: GetPromptRequest): PromptResponse
 }
