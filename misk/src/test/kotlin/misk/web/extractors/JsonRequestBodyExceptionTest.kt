@@ -1,8 +1,15 @@
 package misk.web.extractors
 
+import com.squareup.moshi.JsonAdapter
+import com.squareup.moshi.JsonReader
+import com.squareup.moshi.JsonWriter
+import com.squareup.protos.test.parsing.RequiredFieldMessage
 import jakarta.inject.Inject
+import java.net.HttpURLConnection.HTTP_BAD_REQUEST
+import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import misk.MiskTestingServiceModule
 import misk.inject.KAbstractModule
+import misk.moshi.MoshiAdapterModule
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
 import misk.web.Post
@@ -21,22 +28,19 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import java.net.HttpURLConnection.HTTP_BAD_REQUEST
 
 /**
- * Tests that JSON parsing exceptions (JsonDataException) are properly mapped to HTTP 400 Bad
- * Request responses via exception mappers.
+ * Tests that JSON parsing exceptions caused by the request (JsonDataException, and Wire's IllegalStateException for
+ * missing required fields) are properly mapped to HTTP 400 Bad Request responses.
  *
  * Note: JsonEncodingException extends IOException and is already handled by RequestBodyFeatureBinding.
  */
 @MiskTest(startService = true)
 internal class JsonRequestBodyExceptionTest {
 
-  @MiskTestModule
-  val module = TestModule()
+  @MiskTestModule val module = TestModule()
 
-  @Inject
-  lateinit var jettyService: JettyService
+  @Inject lateinit var jettyService: JettyService
 
   private fun serverUrlBuilder(): HttpUrl.Builder {
     return jettyService.httpServerUrl.newBuilder()
@@ -51,6 +55,19 @@ internal class JsonRequestBodyExceptionTest {
   }
 
   @Test
+  fun `JSON missing a required proto field returns 400 Bad Request`() {
+    val response = postJson("/echo-proto", "{}")
+    assertThat(response.code).isEqualTo(HTTP_BAD_REQUEST)
+    assertThat(response.body.string()).isEqualTo("Can't parse request")
+  }
+
+  @Test
+  fun `IllegalStateException from a broken JSON adapter returns 500`() {
+    val response = postJson("/broken-adapter", "{}")
+    assertThat(response.code).isEqualTo(HTTP_INTERNAL_ERROR)
+  }
+
+  @Test
   fun `valid JSON returns 200 OK`() {
     val validJson = """{"name": "test", "count": 5}"""
     val response = postJson("/echo", validJson)
@@ -59,10 +76,11 @@ internal class JsonRequestBodyExceptionTest {
 
   private fun postJson(path: String, body: String): okhttp3.Response {
     val httpClient = OkHttpClient()
-    val request = Request.Builder()
-      .post(body.toRequestBody("application/json".toMediaType()))
-      .url(serverUrlBuilder().encodedPath(path).build())
-      .build()
+    val request =
+      Request.Builder()
+        .post(body.toRequestBody("application/json".toMediaType()))
+        .url(serverUrlBuilder().encodedPath(path).build())
+        .build()
     return httpClient.newCall(request).execute()
   }
 
@@ -77,11 +95,40 @@ internal class JsonRequestBodyExceptionTest {
     }
   }
 
+  class EchoProtoAction @Inject constructor() : WebAction {
+    @Post("/echo-proto")
+    @RequestContentType(MediaTypes.APPLICATION_JSON)
+    @ResponseContentType(MediaTypes.APPLICATION_JSON)
+    fun echo(@RequestBody request: RequiredFieldMessage): RequiredFieldMessage {
+      return request
+    }
+  }
+
+  data class BrokenAdapterRequest(val name: String)
+
+  object BrokenAdapter : JsonAdapter<BrokenAdapterRequest>() {
+    override fun fromJson(reader: JsonReader): BrokenAdapterRequest = throw IllegalStateException("broken adapter")
+
+    override fun toJson(writer: JsonWriter, value: BrokenAdapterRequest?) = throw UnsupportedOperationException()
+  }
+
+  class BrokenAdapterAction @Inject constructor() : WebAction {
+    @Post("/broken-adapter")
+    @RequestContentType(MediaTypes.APPLICATION_JSON)
+    @ResponseContentType(MediaTypes.APPLICATION_JSON)
+    fun echo(@RequestBody request: BrokenAdapterRequest): String {
+      return request.name
+    }
+  }
+
   class TestModule : KAbstractModule() {
     override fun configure() {
       install(WebServerTestingModule())
       install(MiskTestingServiceModule())
       install(WebActionModule.create<EchoAction>())
+      install(WebActionModule.create<EchoProtoAction>())
+      install(WebActionModule.create<BrokenAdapterAction>())
+      install(MoshiAdapterModule<BrokenAdapterRequest>(BrokenAdapter))
     }
   }
 }
