@@ -7,6 +7,7 @@ import misk.web.ResponseBody
 import misk.web.marshal.Marshaller
 import misk.web.marshal.Unmarshaller
 import misk.web.mediatype.MediaTypes
+import misk.web.mediatype.matchesTypeAndSubtype
 import misk.web.toResponseBody
 import okhttp3.Headers
 import okhttp3.MediaType
@@ -44,7 +45,7 @@ object ServerSentEventMarshaller : Marshaller<Any> {
   @Singleton
   class Factory @Inject constructor() : Marshaller.Factory {
     override fun create(mediaType: MediaType, type: KType): Marshaller<Any>? {
-      if (mediaType != MediaTypes.SERVER_EVENT_STREAM_TYPE) {
+      if (!mediaType.matchesTypeAndSubtype(MediaTypes.SERVER_EVENT_STREAM_TYPE)) {
         return null
       }
       if (type.classifier != ServerSentEvent::class) {
@@ -116,7 +117,7 @@ object ServerSentEventUnmarshaller : Unmarshaller {
   @Singleton
   class Factory @Inject constructor() : Unmarshaller.Factory {
     override fun create(mediaType: MediaType, type: KType): Unmarshaller? {
-      if (mediaType != MediaTypes.SERVER_EVENT_STREAM_TYPE) {
+      if (!mediaType.matchesTypeAndSubtype(MediaTypes.SERVER_EVENT_STREAM_TYPE)) {
         return null
       }
 

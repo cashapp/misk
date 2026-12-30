@@ -106,6 +106,30 @@ internal class ContentBasedDispatchTest {
   }
 
   @Test
+  fun postGrpcWithCharsetAndMixedCaseExpectResponse() {
+    for (contentType in listOf(
+      "application/grpc; charset=utf-8".asMediaType(),
+      "Application/GRPC".asMediaType(),
+      "application/grpc+proto; charset=utf-8".asMediaType(),
+    )) {
+      val body = "Test".toByteArray().toByteString().toRequestBody()
+      val request = newRequest("/hello-bytes", contentType, body)
+      val response = httpClient.newCall(request).execute()
+      assertThat(response.code).isEqualTo(200)
+      assertThat(String(response.body!!.source().readByteString().toByteArray())).isEqualTo("Test")
+      assertThat(response.trailers()["grpc-status"]).isEqualTo("0")
+    }
+  }
+
+  @Test
+  fun postGrpcJsonNotDispatchedAsGrpc() {
+    val body = "Test".toByteArray().toByteString().toRequestBody()
+    val request = newRequest("/hello-bytes", "application/grpc+json".asMediaType(), body)
+    val response = httpClient.newCall(request).execute()
+    assertThat(response.code).isEqualTo(415)
+  }
+
+  @Test
   fun postGrpcExpect404Response() {
     val request =
       newRequest(

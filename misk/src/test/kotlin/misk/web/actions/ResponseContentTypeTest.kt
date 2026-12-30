@@ -10,6 +10,9 @@ import misk.testing.MiskTest
 import misk.testing.MiskTestModule
 import misk.web.Get
 import misk.web.PathParam
+import misk.web.Post
+import misk.web.RequestBody
+import misk.web.RequestContentType
 import misk.web.ResponseContentType
 import misk.web.WebActionModule
 import misk.web.WebServerTestingModule
@@ -18,6 +21,7 @@ import misk.web.mediatype.MediaTypes
 import okhttp3.MediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 
@@ -72,6 +76,19 @@ class ResponseContentTypeTest {
     assertThat(headerlessResponse.body!!.string()).isEqualTo("""{"message":"howdy, jeff"}""")
   }
 
+  @Test
+  fun `protobuf endpoint with media type parameters still gets synthetic JSON variant`() {
+    val request =
+      Request.Builder()
+        .post("""{"message":"jeff"}""".toRequestBody(MediaTypes.APPLICATION_JSON_MEDIA_TYPE))
+        .url(jettyService.httpServerUrl.newBuilder().encodedPath("/hello-proto-params").build())
+        .header("Accept", MediaTypes.APPLICATION_JSON)
+        .build()
+    val response = httpClient.newCall(request).execute()
+    assertThat(response.code).isEqualTo(200)
+    assertThat(response.body!!.string()).isEqualTo("""{"message":"howdy, jeff"}""")
+  }
+
   class TestModule : KAbstractModule() {
     override fun configure() {
       install(WebServerTestingModule())
@@ -92,6 +109,13 @@ class ResponseContentTypeTest {
     @ResponseContentType(MediaTypes.APPLICATION_JSON)
     fun sayHelloJson(@PathParam("name") name: String): HelloReply {
       return HelloReply.Builder().message("howdy, $name").build()
+    }
+
+    @Post("/hello-proto-params")
+    @RequestContentType("Application/X-Protobuf; charset=utf-8")
+    @ResponseContentType("Application/X-Protobuf; charset=utf-8")
+    fun sayHelloProtoParams(@RequestBody request: HelloReply): HelloReply {
+      return HelloReply.Builder().message("howdy, ${request.message}").build()
     }
   }
 
