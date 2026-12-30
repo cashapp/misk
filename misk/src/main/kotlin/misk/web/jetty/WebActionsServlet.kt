@@ -159,8 +159,8 @@ constructor(
         return bestAction.action.scopeAndHandle(request, httpCall, bestAction.pathMatcher)
       }
 
-      // We didn't match with an action, so it's a 404. We hit this for things other than get/post
-      // which are covered by the NotFoundAction.
+      // We didn't match with an action, so it's a 404. We hit this for gRPC calls, and for every
+      // call if the NotFoundAction isn't installed.
       sendNotFound(request, response, responseBody)
     } catch (e: Throwable) {
       handleThrowable(request, response, e)

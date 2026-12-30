@@ -59,7 +59,7 @@ class ResponseContentTypeTest {
 
     val requestForProto = get("/hello-json/jeff", MediaTypes.APPLICATION_PROTOBUF_MEDIA_TYPE)
     val protoResponse = httpClient.newCall(requestForProto).execute()
-    assertThat(protoResponse.code).isEqualTo(415)
+    assertThat(protoResponse.code).isEqualTo(406)
   }
 
   @Test

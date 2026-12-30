@@ -7,6 +7,19 @@ The Changelog consequently will not be updated regularly since releases only inc
 
 Major and breaking changes will still be documented in the Changelog.
 
+`NotFoundAction` status codes
+===
+
+When a path matches an action but the request doesn't, `NotFoundAction` now follows RFC 9110:
+
+ * A request whose `Accept` header matches none of the action's response types gets 406. It got 415.
+ * PUT, PATCH and DELETE requests to a path that only has actions for other methods get 405. They got 404.
+ * Every 405 response has an `Allow` header.
+
+`NotFoundAction` is now also bound to `/{path:.*}` for PUT, PATCH and DELETE. A service that binds its own action to that
+path for one of these methods, with `*/*` for both content types, must set `install_default_not_found_action` to `false`,
+as was already the case for GET and POST.
+
 Misk tests fail when services fail to start
 ===
 
