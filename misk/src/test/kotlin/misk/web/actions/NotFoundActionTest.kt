@@ -8,6 +8,7 @@ import misk.inject.KAbstractModule
 import misk.testing.MiskTest
 import misk.testing.MiskTestModule
 import misk.web.BoundAction
+import misk.web.Get
 import misk.web.Post
 import misk.web.RequestBody
 import misk.web.RequestContentType
@@ -177,6 +178,33 @@ class NotFoundActionTest {
   }
 
   @Test
+  fun responseMessageOmitsAcceptWhenAlternativeHasNoResponseContentType() {
+    val actionMetadata =
+      webActionsServlet.boundActions.single { it.pathPattern.pattern == "/no-response-content-type" }.metadata
+    assertThat(actionMetadata.responseMediaType).isNull()
+
+    val wrongMethod = post("/no-response-content-type", plainTextMediaType, "hello")
+    val response = httpClient.newCall(wrongMethod).execute()
+    assertThat(response.code).isEqualTo(405)
+    assertThat(response.body!!.source().readUtf8())
+      .isEqualTo(
+        """
+        |Nothing found at /no-response-content-type.
+        |
+        |Received:
+        |POST /no-response-content-type
+        |Accept: */*
+        |Content-Type: text/plain;charset=UTF-8
+        |
+        |Alternative:
+        |GET /no-response-content-type
+        |Content-Type: */*
+        |"""
+          .trimMargin()
+      )
+  }
+
+  @Test
   fun suggestingAlternativesDoesNotBuildActionMetadata() {
     val wrongMethod = get("/echo", plainTextMediaType)
     assertThat(httpClient.newCall(wrongMethod).execute().code).isEqualTo(405)
@@ -231,7 +259,13 @@ class NotFoundActionTest {
       install(MiskTestingServiceModule())
       install(WebActionModule.create<EchoAction>())
       install(WebActionModule.create<EchoFooAction>())
+      install(WebActionModule.create<NoResponseContentTypeAction>())
     }
+  }
+
+  private class NoResponseContentTypeAction @Inject constructor() : WebAction {
+    @Get("/no-response-content-type")
+    fun get(): String = "ok"
   }
 
   private class EchoAction @Inject constructor() : WebAction {

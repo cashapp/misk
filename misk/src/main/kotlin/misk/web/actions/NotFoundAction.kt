@@ -77,7 +77,7 @@ internal constructor(
         val action = element.action.action
         append("Alternative:\n")
         append("${action.dispatchMechanism.method} ${element.action.pathPattern}\n")
-        append("Accept: ${action.responseContentType}\n")
+        action.responseContentType?.let { append("Accept: $it\n") }
         for (requestContentType in action.acceptedMediaRanges) {
           append("Content-Type: $requestContentType\n")
         }
