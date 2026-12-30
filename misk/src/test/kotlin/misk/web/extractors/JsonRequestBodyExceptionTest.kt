@@ -21,13 +21,22 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import com.squareup.moshi.JsonAdapter
+import com.squareup.moshi.Moshi
+import java.io.EOFException
 import java.net.HttpURLConnection.HTTP_BAD_REQUEST
+import misk.web.marshal.JsonUnmarshaller
+import okhttp3.Headers
+import okio.Buffer
+import okio.Source
+import okio.Timeout
+import okio.buffer
+import org.assertj.core.api.Assertions.assertThatThrownBy
 
 /**
- * Tests that JSON parsing exceptions (JsonDataException) are properly mapped to HTTP 400 Bad
- * Request responses via exception mappers.
- *
- * Note: JsonEncodingException extends IOException and is already handled by RequestBodyFeatureBinding.
+ * Tests that JSON parsing exceptions (invalid structure, malformed syntax, and empty or truncated
+ * bodies) are properly mapped to HTTP 400 Bad Request responses, while transport read failures
+ * still propagate as [java.io.IOException].
  */
 @MiskTest(startService = true)
 internal class JsonRequestBodyExceptionTest {
@@ -37,6 +46,9 @@ internal class JsonRequestBodyExceptionTest {
 
   @Inject
   lateinit var jettyService: JettyService
+
+  @Inject
+  lateinit var moshi: Moshi
 
   private fun serverUrlBuilder(): HttpUrl.Builder {
     return jettyService.httpServerUrl.newBuilder()
@@ -48,6 +60,49 @@ internal class JsonRequestBodyExceptionTest {
     val invalidJson = """{"name": "test", "count": "not-a-number"}"""
     val response = postJson("/echo", invalidJson)
     assertThat(response.code).isEqualTo(HTTP_BAD_REQUEST)
+  }
+
+  @Test
+  fun `empty JSON body returns 400 Bad Request`() {
+    val response = postJson("/echo", "")
+    assertThat(response.code).isEqualTo(HTTP_BAD_REQUEST)
+  }
+
+  @Test
+  fun `truncated JSON body returns 400 Bad Request`() {
+    val response = postJson("/echo", """{"name":""")
+    assertThat(response.code).isEqualTo(HTTP_BAD_REQUEST)
+  }
+
+  @Test
+  fun `malformed JSON syntax returns 400 Bad Request`() {
+    val response = postJson("/echo", "hello")
+    assertThat(response.code).isEqualTo(HTTP_BAD_REQUEST)
+  }
+
+  @Test
+  fun `nullable request body with empty or malformed JSON returns 400 Bad Request`() {
+    assertThat(postJson("/nullable", "").code).isEqualTo(HTTP_BAD_REQUEST)
+    assertThat(postJson("/nullable", """{"name":""").code).isEqualTo(HTTP_BAD_REQUEST)
+    assertThat(postJson("/nullable", "hello").code).isEqualTo(HTTP_BAD_REQUEST)
+  }
+
+  @Test
+  fun `transport EOFException from underlying source is not converted to BadRequestException`() {
+    @Suppress("UNCHECKED_CAST")
+    val unmarshaller = JsonUnmarshaller(moshi.adapter(EchoRequest::class.java) as JsonAdapter<Any>)
+    val failingSource =
+      object : Source {
+        override fun read(sink: Buffer, byteCount: Long): Long = throw EOFException("client disconnected")
+
+        override fun timeout(): Timeout = Timeout.NONE
+
+        override fun close() = Unit
+      }.buffer()
+
+    assertThatThrownBy { unmarshaller.unmarshal(Headers.EMPTY, failingSource) }
+      .isInstanceOf(EOFException::class.java)
+      .hasMessage("client disconnected")
   }
 
   @Test
@@ -74,6 +129,13 @@ internal class JsonRequestBodyExceptionTest {
     @ResponseContentType(MediaTypes.APPLICATION_JSON)
     fun echo(@RequestBody request: EchoRequest): EchoRequest {
       return request
+    }
+
+    @Post("/nullable")
+    @RequestContentType(MediaTypes.APPLICATION_JSON)
+    @ResponseContentType(MediaTypes.APPLICATION_JSON)
+    fun nullable(@RequestBody request: EchoRequest?): EchoRequest {
+      return request ?: EchoRequest("default", 0)
     }
   }
 
