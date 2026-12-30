@@ -147,6 +147,7 @@ class OtelJettyMetricsServiceTest {
       val last = URL("$base/end").openConnection()
       last.setRequestProperty("Cookie", cookie)
       last.getInputStream().use { it.read() }
+      awaitResponses2xx(statistics, 2)
       jmx = awaitJmxMetrics(reader, nativeNames)
       assertThat(jmx.getValue("jetty.session.count").longSumData.points.single().value).isZero()
       assertThat(jmx.getValue("jetty.select.count").longSumData.points.single().value).isGreaterThan(0)
@@ -313,6 +314,16 @@ class OtelJettyMetricsServiceTest {
 
   private companion object {
     val QUEUED_THREAD_POOLS = ObjectName("org.eclipse.jetty.util.thread:context=*,type=queuedthreadpool,id=*")
+  }
+
+  /**
+   * Jetty 12 counts requests and dispatches before handling, but counts a response in `onComplete`, which can run after
+   * the client has read the whole response.
+   */
+  private fun awaitResponses2xx(statistics: StatisticsHandler, expected: Int) {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+    while (statistics.responses2xx < expected && System.nanoTime() < deadline) Thread.sleep(10)
+    assertThat(statistics.responses2xx).isEqualTo(expected)
   }
 
   private fun awaitJmxMetrics(reader: InMemoryMetricReader, names: Set<String>): Map<String, MetricData> {
