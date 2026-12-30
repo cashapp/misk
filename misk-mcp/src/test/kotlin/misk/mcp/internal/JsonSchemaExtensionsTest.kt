@@ -122,8 +122,7 @@ internal class JsonSchemaExtensionsTest {
   // Test enums
   @Serializable
   enum class Status {
-    @Description("Active status")
-    ACTIVE,
+    @Description("Active status") ACTIVE,
     INACTIVE,
     PENDING,
     ARCHIVED,
@@ -217,6 +216,15 @@ internal class JsonSchemaExtensionsTest {
 
   @Serializable
   data class ComplexJsonTypes(val jsonObject: JsonObject, val jsonElement: JsonElement, val jsonArray: JsonArray)
+
+  @Serializable
+  data class NullableJsonTypes(
+    @Description("Any JSON value") val jsonElement: JsonElement? = null,
+    val jsonObject: JsonObject? = null,
+    val jsonArray: JsonArray? = null,
+    val jsonPrimitive: JsonPrimitive? = null,
+    val jsonElements: List<JsonElement?> = emptyList(),
+  )
 
   @Serializable
   data class RecursiveObject(
@@ -648,7 +656,8 @@ internal class JsonSchemaExtensionsTest {
     assertEquals(setOf("ACTIVE", "INACTIVE", "PENDING", "ARCHIVED"), statusValues)
 
     // Verify ACTIVE has description
-    val activeOption = statusOneOf.first { ((it as JsonObject)["const"] as JsonPrimitive).content == "ACTIVE" } as JsonObject
+    val activeOption =
+      statusOneOf.first { ((it as JsonObject)["const"] as JsonPrimitive).content == "ACTIVE" } as JsonObject
     assertEquals(JsonPrimitive("Active status"), activeOption["description"])
 
     // Verify priority enum field
@@ -1001,6 +1010,39 @@ internal class JsonSchemaExtensionsTest {
     val jsonObjectAdditionalProps = jsonObjectDef["additionalProperties"] as JsonObject
     assertEquals(JsonPrimitive("$JSON_REF_PREFIX$JSON_ELEMENT_REF"), jsonObjectAdditionalProps["\$ref"])
   }
+
+  @Test
+  fun `nullable JSON types use the same references as non-null ones`() {
+    val schema = generateJsonSchema<NullableJsonTypes>()
+    val properties = schema["properties"] as JsonObject
+
+    assertEquals(reference(JSON_ELEMENT_REF), (properties["jsonElement"] as JsonObject)["\$ref"])
+    assertEquals(reference(JSON_OBJECT_REF), (properties["jsonObject"] as JsonObject)["\$ref"])
+    assertEquals(reference(JSON_ARRAY_REF), (properties["jsonArray"] as JsonObject)["\$ref"])
+    assertEquals(reference(JSON_PRIMITIVE_REF), (properties["jsonPrimitive"] as JsonObject)["\$ref"])
+    val listItems = (properties["jsonElements"] as JsonObject)["items"] as JsonObject
+    assertEquals(reference(JSON_ELEMENT_REF), listItems["\$ref"])
+
+    assertEquals(JsonArray(emptyList()), schema["required"])
+    assertEquals(
+      setOf(JSON_PRIMITIVE_REF, JSON_ARRAY_REF, JSON_ELEMENT_REF, JSON_OBJECT_REF),
+      (schema["\$defs"] as JsonObject).keys,
+    )
+  }
+
+  @Test
+  fun `a JSON type keeps its Description next to the reference`() {
+    val properties = generateJsonSchema<NullableJsonTypes>()["properties"] as JsonObject
+
+    val described = properties["jsonElement"] as JsonObject
+    assertEquals(JsonPrimitive("Any JSON value"), described["description"])
+    assertEquals(reference(JSON_ELEMENT_REF), described["\$ref"])
+
+    val notDescribed = properties["jsonObject"] as JsonObject
+    assertFalse(notDescribed.containsKey("description"))
+  }
+
+  private fun reference(definition: String) = JsonPrimitive("$JSON_REF_PREFIX$definition")
 
   @Test
   fun `generateJsonSchema handles recursive objects correctly`() {
