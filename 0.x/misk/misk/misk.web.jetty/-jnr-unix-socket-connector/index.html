@@ -1,0 +1,1849 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Misk: Microservice Container for Kotlin">
+      
+      
+        <meta name="author" content="Square, Inc.">
+      
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../../../img/favicon.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>JnrUnixSocketConnector - Misk - Misk</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../../../css/app.css">
+    
+    <script>__md_scope=new URL("../../../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="grey" data-md-color-accent="green">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#jnrunixsocketconnector" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../../../.." title="Misk" class="md-header__button md-logo" aria-label="Misk" data-md-component="logo">
+      
+  <img src="../../../../../img/cashapp.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Misk
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              JnrUnixSocketConnector - Misk
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+    
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/cashapp/misk" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Misk
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../../../.." title="Misk" class="md-nav__button md-logo" aria-label="Misk" data-md-component="logo">
+      
+  <img src="../../../../../img/cashapp.png" alt="logo">
+
+    </a>
+    Misk
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/cashapp/misk" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Misk
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../actions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Actions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../multipart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multipart Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../clients/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Clients
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    0.x API
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    0.x API
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-aws/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-aws
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-aws-dynamodb/index.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-aws-dynamodb
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-aws2-dynamodb/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-aws2-dynamodb
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-crypto/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-crypto
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-eventrouter/index.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-eventrouter
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-events-core/index.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-events-core
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-events/index.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-gcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-gcp
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-grpc-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-grpc-tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-hibernate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-hibernate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-hibernate-testing/index.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-hibernate-testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-inject/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-inject
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-jobqueue/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-jobqueue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-jobqueue-testing/index.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-jobqueue-testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-metrics-digester/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-metrics-digester
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-prometheus/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-prometheus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-redis/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-redis
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-zookeeper/index.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-zookeeper
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../misk-zoopkeeper-testing/index.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    misk-zoopkeeper-testing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Internals
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Internals
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../internals/graceful-shutdown/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Graceful Shutdown
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../internals/service-management/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Service Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../wisp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wisp
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migrations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Migrations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../migrations/misk-metrics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Misk Metrics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Change Log
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../releasing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releasing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../contributing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contributing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../../developer-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="https://stackoverflow.com/questions/tagged/misk?sort=active" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stack Overflow ⏏
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#types" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Types
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#properties" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Properties
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Functions
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<p>//<a href="../../../">misk</a>/<a href="../">misk.web.jetty</a>/<a href="./">JnrUnixSocketConnector</a></p>
+<h1 id="jnrunixsocketconnector">JnrUnixSocketConnector<a class="headerlink" href="#jnrunixsocketconnector" title="Permanent link">&para;</a></h1>
+<p>[jvm]\
+class <a href="./">JnrUnixSocketConnector</a> : AbstractConnector</p>
+<p>A Jetty 12 connector that listens on a jnr-unixsocket UnixServerSocketChannel.</p>
+<p>Jetty 12 removed its jnr-based <code>UnixSocketConnector</code>, and the JDK&rsquo;s JEP-380 sockets behind org.eclipse.jetty.unixdomain.server.UnixDomainServerConnector cannot bind Linux abstract-namespace sockets (paths with a leading NUL byte). Services whose sidecar still targets an abstract socket need this connector until they move to file-based sockets.</p>
+<p>This is a port of Jetty 11&rsquo;s <code>org.eclipse.jetty.unixsocket.server.UnixSocketConnector</code>. The selector wiring is unchanged; JnrUnixSocketEndPoint carries the Jetty 12 adaptation.</p>
+<h2 id="types">Types<a class="headerlink" href="#types" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Summary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="-companion/">Companion</a></td>
+<td>[jvm]<br>object <a href="-companion/">Companion</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="properties">Properties<a class="headerlink" href="#properties" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Summary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="./#-357325245%2FProperties%2F937159412">acceptorPriorityDelta</a></td>
+<td>[jvm]<br>@get:ManagedAttribute(value = &quot;The priority delta to apply to acceptor threads&quot;)<br>open var <a href="./#-357325245%2FProperties%2F937159412">acceptorPriorityDelta</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></td>
+</tr>
+<tr>
+<td><a href="./#1225971204%2FProperties%2F937159412">acceptors</a></td>
+<td>[jvm]<br>@get:ManagedAttribute(value = &quot;number of acceptor threads&quot;)<br>open val <a href="./#1225971204%2FProperties%2F937159412">acceptors</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-int/index.html">Int</a></td>
+</tr>
+<tr>
+<td><a href="./#-910189661%2FProperties%2F937159412">beans</a></td>
+<td>[jvm]<br>open override var <a href="./#-910189661%2FProperties%2F937159412">beans</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-collection/index.html">Collection</a>&lt;<a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?&gt;?</td>
+</tr>
+<tr>
+<td><a href="./#404773834%2FProperties%2F937159412">byteBufferPool</a></td>
+<td>[jvm]<br>open val <a href="./#404773834%2FProperties%2F937159412">byteBufferPool</a>: ByteBufferPool?</td>
+</tr>
+<tr>
+<td><a href="./#-366663815%2FProperties%2F937159412">connectedEndPoints</a></td>
+<td>[jvm]<br>open val <a href="./#-366663815%2FProperties%2F937159412">connectedEndPoints</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-collection/index.html">Collection</a>&lt;EndPoint?&gt;?</td>
+</tr>
+<tr>
+<td><a href="./#694978690%2FProperties%2F937159412">connectionFactories</a></td>
+<td>[jvm]<br>open var <a href="./#694978690%2FProperties%2F937159412">connectionFactories</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-collection/index.html">Collection</a>&lt;ConnectionFactory?&gt;?</td>
+</tr>
+<tr>
+<td><a href="./#-1051078653%2FProperties%2F937159412">defaultConnectionFactory</a></td>
+<td>[jvm]<br>open val <a href="./#-1051078653%2FProperties%2F937159412">defaultConnectionFactory</a>: ConnectionFactory?</td>
+</tr>
+<tr>
+<td><a href="./#-844259117%2FProperties%2F937159412">defaultProtocol</a></td>
+<td>[jvm]<br>@get:ManagedAttribute(value = &quot;This connector&rsquo;s default protocol&quot;)<br>open var <a href="./#-844259117%2FProperties%2F937159412">defaultProtocol</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a>?</td>
+</tr>
+<tr>
+<td><a href="./#-319855596%2FProperties%2F937159412">eventListeners</a></td>
+<td>[jvm]<br>open override val <a href="./#-319855596%2FProperties%2F937159412">eventListeners</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a>&lt;<a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/EventListener.html">EventListener</a>?&gt;?</td>
+</tr>
+<tr>
+<td><a href="./#1401082427%2FProperties%2F937159412">executor</a></td>
+<td>[jvm]<br>open val <a href="./#1401082427%2FProperties%2F937159412">executor</a>: <a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/Executor.html">Executor</a>?</td>
+</tr>
+<tr>
+<td><a href="./#-174951457%2FProperties%2F937159412">idleTimeout</a></td>
+<td>[jvm]<br>@get:ManagedAttribute(value = &quot;The connection idle timeout in milliseconds&quot;)<br>open var <a href="./#-174951457%2FProperties%2F937159412">idleTimeout</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></td>
+</tr>
+<tr>
+<td><a href="./#-2097254308%2FProperties%2F937159412">isAccepting</a></td>
+<td>[jvm]<br>open var <a href="./#-2097254308%2FProperties%2F937159412">isAccepting</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#-1196947950%2FProperties%2F937159412">isFailed</a></td>
+<td>[jvm]<br>open override val <a href="./#-1196947950%2FProperties%2F937159412">isFailed</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#-26965716%2FProperties%2F937159412">isRunning</a></td>
+<td>[jvm]<br>open override val <a href="./#-26965716%2FProperties%2F937159412">isRunning</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#-1507199538%2FProperties%2F937159412">isShutdown</a></td>
+<td>[jvm]<br>open val <a href="./#-1507199538%2FProperties%2F937159412">isShutdown</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#1572641962%2FProperties%2F937159412">isStarted</a></td>
+<td>[jvm]<br>open override val <a href="./#1572641962%2FProperties%2F937159412">isStarted</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#-1586430225%2FProperties%2F937159412">isStarting</a></td>
+<td>[jvm]<br>open override val <a href="./#-1586430225%2FProperties%2F937159412">isStarting</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#1363810526%2FProperties%2F937159412">isStopped</a></td>
+<td>[jvm]<br>open override val <a href="./#1363810526%2FProperties%2F937159412">isStopped</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#529729851%2FProperties%2F937159412">isStopping</a></td>
+<td>[jvm]<br>open override val <a href="./#529729851%2FProperties%2F937159412">isStopping</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#2119553027%2FProperties%2F937159412">name</a></td>
+<td>[jvm]<br>open var <a href="./#2119553027%2FProperties%2F937159412">name</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a>?</td>
+</tr>
+<tr>
+<td><a href="./#-1030171279%2FProperties%2F937159412">protocols</a></td>
+<td>[jvm]<br>@get:ManagedAttribute(value = &quot;Protocols supported by this connector&quot;)<br>open val <a href="./#-1030171279%2FProperties%2F937159412">protocols</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a>&lt;<a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a>?&gt;?</td>
+</tr>
+<tr>
+<td><a href="./#-1576176239%2FProperties%2F937159412">scheduler</a></td>
+<td>[jvm]<br>open val <a href="./#-1576176239%2FProperties%2F937159412">scheduler</a>: Scheduler?</td>
+</tr>
+<tr>
+<td><a href="./#-17956341%2FProperties%2F937159412">server</a></td>
+<td>[jvm]<br>open val <a href="./#-17956341%2FProperties%2F937159412">server</a>: Server?</td>
+</tr>
+<tr>
+<td><a href="./#854301781%2FProperties%2F937159412">shutdownIdleTimeout</a></td>
+<td>[jvm]<br>open var <a href="./#854301781%2FProperties%2F937159412">shutdownIdleTimeout</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a></td>
+</tr>
+<tr>
+<td><a href="./#-1985150128%2FProperties%2F937159412">state</a></td>
+<td>[jvm]<br>@get:ManagedAttribute(value = &quot;Lifecycle State for this instance&quot;, readonly = true)<br>open val <a href="./#-1985150128%2FProperties%2F937159412">state</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a>?</td>
+</tr>
+<tr>
+<td><a href="transport/">transport</a></td>
+<td>[jvm]<br>open override val <a href="transport/">transport</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?</td>
+</tr>
+<tr>
+<td><a href="unix-socket/">unixSocket</a></td>
+<td>[jvm]<br>val <a href="unix-socket/">unixSocket</a>: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></td>
+</tr>
+</tbody>
+</table>
+<h2 id="functions">Functions<a class="headerlink" href="#functions" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Summary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="./#-621865802%2FFunctions%2F937159412">addBean</a></td>
+<td>[jvm]<br>open fun <a href="./#-621865802%2FFunctions%2F937159412">addBean</a>(o: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a><br>open fun <a href="./#-1382630386%2FFunctions%2F937159412">addBean</a>(o: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?, managed: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a>): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#838833153%2FFunctions%2F937159412">addConnectionFactory</a></td>
+<td>[jvm]<br>open fun <a href="./#838833153%2FFunctions%2F937159412">addConnectionFactory</a>(factory: ConnectionFactory?)</td>
+</tr>
+<tr>
+<td><a href="./#1217586893%2FFunctions%2F937159412">addEventListener</a></td>
+<td>[jvm]<br>open fun <a href="./#1217586893%2FFunctions%2F937159412">addEventListener</a>(listener: <a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/EventListener.html">EventListener</a>?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#206330669%2FFunctions%2F937159412">addFirstConnectionFactory</a></td>
+<td>[jvm]<br>open fun <a href="./#206330669%2FFunctions%2F937159412">addFirstConnectionFactory</a>(factory: ConnectionFactory?)</td>
+</tr>
+<tr>
+<td><a href="./#1500766679%2FFunctions%2F937159412">addIfAbsentConnectionFactory</a></td>
+<td>[jvm]<br>open fun <a href="./#1500766679%2FFunctions%2F937159412">addIfAbsentConnectionFactory</a>(factory: ConnectionFactory?)</td>
+</tr>
+<tr>
+<td><a href="./#549745047%2FFunctions%2F937159412">addManaged</a></td>
+<td>[jvm]<br>open fun <a href="./#549745047%2FFunctions%2F937159412">addManaged</a>(o: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?)<br>open fun <a href="./#756467880%2FFunctions%2F937159412">addManaged</a>(lifecycle: LifeCycle?)</td>
+</tr>
+<tr>
+<td><a href="./#754387441%2FFunctions%2F937159412">clearConnectionFactories</a></td>
+<td>[jvm]<br>open fun <a href="./#754387441%2FFunctions%2F937159412">clearConnectionFactories</a>()</td>
+</tr>
+<tr>
+<td><a href="./#197589334%2FFunctions%2F937159412">contains</a></td>
+<td>[jvm]<br>open operator fun <a href="./#197589334%2FFunctions%2F937159412">contains</a>(bean: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#1293069324%2FFunctions%2F937159412">destroy</a></td>
+<td>[jvm]<br>open fun <a href="./#1293069324%2FFunctions%2F937159412">destroy</a>()</td>
+</tr>
+<tr>
+<td><a href="./#-633506089%2FFunctions%2F937159412">dump</a></td>
+<td>[jvm]<br>open fun <a href="./#-633506089%2FFunctions%2F937159412">dump</a>(out: <a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/Appendable.html">Appendable</a>?, indent: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a>?)<br>@ManagedOperation(value = &quot;Dump the object to a string&quot;)<br>open fun <a href="./#1211837920%2FFunctions%2F937159412">dump</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a>?<br>open fun <a href="./#-1748460648%2FFunctions%2F937159412">dump</a>(out: <a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/Appendable.html">Appendable</a>?)</td>
+</tr>
+<tr>
+<td><a href="./#1781914361%2FFunctions%2F937159412">dumpSelf</a></td>
+<td>[jvm]<br>open fun <a href="./#1781914361%2FFunctions%2F937159412">dumpSelf</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a>?</td>
+</tr>
+<tr>
+<td><a href="./#-2088160898%2FFunctions%2F937159412">dumpStdErr</a></td>
+<td>[jvm]<br>open fun <a href="./#-2088160898%2FFunctions%2F937159412">dumpStdErr</a>()</td>
+</tr>
+<tr>
+<td><a href="./#-440638897%2FFunctions%2F937159412">getBean</a></td>
+<td>[jvm]<br>open fun &lt;<a href="./#-440638897%2FFunctions%2F937159412">T</a>&gt; <a href="./#-440638897%2FFunctions%2F937159412">getBean</a>(clazz: <a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/Class.html">Class</a>&lt;T?&gt;?): T?</td>
+</tr>
+<tr>
+<td><a href="./#1683732839%2FFunctions%2F937159412">getBeans</a></td>
+<td>[jvm]<br>open fun <a href="./#1683732839%2FFunctions%2F937159412">getBeans</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-collection/index.html">Collection</a>&lt;<a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?&gt;?<br>open fun &lt;<a href="./#1582935912%2FFunctions%2F937159412">T</a>&gt; <a href="./#1582935912%2FFunctions%2F937159412">getBeans</a>(clazz: <a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/Class.html">Class</a>&lt;T?&gt;?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-collection/index.html">Collection</a>&lt;T?&gt;?</td>
+</tr>
+<tr>
+<td><a href="./#192719240%2FFunctions%2F937159412">getCachedBeans</a></td>
+<td>[jvm]<br>open fun &lt;<a href="./#192719240%2FFunctions%2F937159412">T</a>&gt; <a href="./#192719240%2FFunctions%2F937159412">getCachedBeans</a>(clazz: <a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/Class.html">Class</a>&lt;<a href="./#192719240%2FFunctions%2F937159412">T</a>?&gt;?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-collection/index.html">Collection</a>&lt;<a href="./#192719240%2FFunctions%2F937159412">T</a>?&gt;?</td>
+</tr>
+<tr>
+<td><a href="./#-1928188585%2FFunctions%2F937159412">getConnectionFactory</a></td>
+<td>[jvm]<br>open fun &lt;<a href="./#-1928188585%2FFunctions%2F937159412">T</a>&gt; <a href="./#-1928188585%2FFunctions%2F937159412">getConnectionFactory</a>(factoryType: <a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/Class.html">Class</a>&lt;<a href="./#-1928188585%2FFunctions%2F937159412">T</a>?&gt;?): <a href="./#-1928188585%2FFunctions%2F937159412">T</a>?<br>open fun <a href="./#-45563732%2FFunctions%2F937159412">getConnectionFactory</a>(protocol: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a>?): ConnectionFactory?</td>
+</tr>
+<tr>
+<td><a href="./#1453041775%2FFunctions%2F937159412">getContainedBeans</a></td>
+<td>[jvm]<br>open fun &lt;<a href="./#1453041775%2FFunctions%2F937159412">T</a>&gt; <a href="./#1453041775%2FFunctions%2F937159412">getContainedBeans</a>(clazz: <a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/Class.html">Class</a>&lt;T?&gt;?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-collection/index.html">Collection</a>&lt;T?&gt;?</td>
+</tr>
+<tr>
+<td><a href="./#-1853289626%2FFunctions%2F937159412">getEventListeners</a></td>
+<td>[jvm]<br>open fun <a href="./#-1853289626%2FFunctions%2F937159412">getEventListeners</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-list/index.html">List</a>&lt;<a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/EventListener.html">EventListener</a>?&gt;?</td>
+</tr>
+<tr>
+<td><a href="get-transport/">getTransport</a></td>
+<td>[jvm]<br>open override fun <a href="get-transport/">getTransport</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?</td>
+</tr>
+<tr>
+<td><a href="./#-901889796%2FFunctions%2F937159412">isAuto</a></td>
+<td>[jvm]<br>open fun <a href="./#-901889796%2FFunctions%2F937159412">isAuto</a>(bean: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#1276609095%2FFunctions%2F937159412">isDumpable</a></td>
+<td>[jvm]<br>open fun <a href="./#1276609095%2FFunctions%2F937159412">isDumpable</a>(o: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#-1196947950%2FFunctions%2F937159412">isFailed</a></td>
+<td>[jvm]<br>open fun <a href="./#-1196947950%2FFunctions%2F937159412">isFailed</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#-866237230%2FFunctions%2F937159412">isManaged</a></td>
+<td>[jvm]<br>open fun <a href="./#-866237230%2FFunctions%2F937159412">isManaged</a>(bean: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#-26965716%2FFunctions%2F937159412">isRunning</a></td>
+<td>[jvm]<br>open fun <a href="./#-26965716%2FFunctions%2F937159412">isRunning</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#1572641962%2FFunctions%2F937159412">isStarted</a></td>
+<td>[jvm]<br>open fun <a href="./#1572641962%2FFunctions%2F937159412">isStarted</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#-1586430225%2FFunctions%2F937159412">isStarting</a></td>
+<td>[jvm]<br>open fun <a href="./#-1586430225%2FFunctions%2F937159412">isStarting</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#1363810526%2FFunctions%2F937159412">isStopped</a></td>
+<td>[jvm]<br>open fun <a href="./#1363810526%2FFunctions%2F937159412">isStopped</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#529729851%2FFunctions%2F937159412">isStopping</a></td>
+<td>[jvm]<br>open fun <a href="./#529729851%2FFunctions%2F937159412">isStopping</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#-360268949%2FFunctions%2F937159412">isUnmanaged</a></td>
+<td>[jvm]<br>open fun <a href="./#-360268949%2FFunctions%2F937159412">isUnmanaged</a>(bean: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#803491396%2FFunctions%2F937159412">join</a></td>
+<td>[jvm]<br>open fun <a href="./#803491396%2FFunctions%2F937159412">join</a>()<br>open fun <a href="./#1027226229%2FFunctions%2F937159412">join</a>(timeout: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-long/index.html">Long</a>)</td>
+</tr>
+<tr>
+<td><a href="./#224216592%2FFunctions%2F937159412">manage</a></td>
+<td>[jvm]<br>open fun <a href="./#224216592%2FFunctions%2F937159412">manage</a>(bean: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?)</td>
+</tr>
+<tr>
+<td><a href="./#-834174143%2FFunctions%2F937159412">removeBean</a></td>
+<td>[jvm]<br>open fun <a href="./#-834174143%2FFunctions%2F937159412">removeBean</a>(o: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#1340507783%2FFunctions%2F937159412">removeBeans</a></td>
+<td>[jvm]<br>open fun <a href="./#1340507783%2FFunctions%2F937159412">removeBeans</a>()</td>
+</tr>
+<tr>
+<td><a href="./#1071931136%2FFunctions%2F937159412">removeConnectionFactory</a></td>
+<td>[jvm]<br>open fun <a href="./#1071931136%2FFunctions%2F937159412">removeConnectionFactory</a>(protocol: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a>?): ConnectionFactory?</td>
+</tr>
+<tr>
+<td><a href="./#1119030040%2FFunctions%2F937159412">removeEventListener</a></td>
+<td>[jvm]<br>open fun <a href="./#1119030040%2FFunctions%2F937159412">removeEventListener</a>(listener: <a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/EventListener.html">EventListener</a>?): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a></td>
+</tr>
+<tr>
+<td><a href="./#-946619172%2FFunctions%2F937159412">setEventListeners</a></td>
+<td>[jvm]<br>open fun <a href="./#-946619172%2FFunctions%2F937159412">setEventListeners</a>(eventListeners: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-collection/index.html">Collection</a>&lt;<a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/EventListener.html">EventListener</a>?&gt;?)</td>
+</tr>
+<tr>
+<td><a href="shutdown/">shutdown</a></td>
+<td>[jvm]<br>open override fun <a href="shutdown/">shutdown</a>(): <a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/CompletableFuture.html">CompletableFuture</a>&lt;<a href="https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/lang/Void.html">Void</a>&gt;<br>Closes the listening socket before the graceful wait.</td>
+</tr>
+<tr>
+<td><a href="./#851886239%2FFunctions%2F937159412">start</a></td>
+<td>[jvm]<br>fun <a href="./#851886239%2FFunctions%2F937159412">start</a>()</td>
+</tr>
+<tr>
+<td><a href="./#1322893943%2FFunctions%2F937159412">stop</a></td>
+<td>[jvm]<br>fun <a href="./#1322893943%2FFunctions%2F937159412">stop</a>()</td>
+</tr>
+<tr>
+<td><a href="./#1509639874%2FFunctions%2F937159412">toString</a></td>
+<td>[jvm]<br>open fun <a href="./#1509639874%2FFunctions%2F937159412">toString</a>(): <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-string/index.html">String</a></td>
+</tr>
+<tr>
+<td><a href="./#1687047639%2FFunctions%2F937159412">unmanage</a></td>
+<td>[jvm]<br>open fun <a href="./#1687047639%2FFunctions%2F937159412">unmanage</a>(bean: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?)</td>
+</tr>
+<tr>
+<td><a href="./#919711204%2FFunctions%2F937159412">updateBean</a></td>
+<td>[jvm]<br>open fun <a href="./#919711204%2FFunctions%2F937159412">updateBean</a>(oldBean: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?, newBean: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?)<br>open fun <a href="./#-2025529056%2FFunctions%2F937159412">updateBean</a>(oldBean: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?, newBean: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?, managed: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-boolean/index.html">Boolean</a>)</td>
+</tr>
+<tr>
+<td><a href="./#-1749629933%2FFunctions%2F937159412">updateBeans</a></td>
+<td>[jvm]<br>open fun <a href="./#-1749629933%2FFunctions%2F937159412">updateBeans</a>(oldBeans: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-array/index.html">Array</a>&lt;out <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?&gt;?, newBeans: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-array/index.html">Array</a>&lt;out <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin/-any/index.html">Any</a>?&gt;?)<br>open fun <a href="./#420584185%2FFunctions%2F937159412">updateBeans</a>(oldBeans: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-collection/index.html">Collection</a>&lt;<em>&gt;?, newBeans: <a href="https://kotlinlang.org/api/core/kotlin-stdlib/kotlin.collections/-collection/index.html">Collection</a>&lt;</em>&gt;?)</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2018-2021 Square, Inc.
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../../../..", "features": [], "search": "../../../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

@@ -1,0 +1,8 @@
+$dokka.format:gfm-v1
+$dokka.linkExtension:md
+$dokka.location:misk.opentelemetry.jdbc////PointingToDeclaration/misk-opentelemetry-jdbc/misk.opentelemetry.jdbc/index.md
+$dokka.location:misk.opentelemetry.jdbc/OpenTelemetryJdbcModule///PointingToDeclaration/misk-opentelemetry-jdbc/misk.opentelemetry.jdbc/-open-telemetry-jdbc-module/index.md
+$dokka.location:misk.opentelemetry.jdbc/OpenTelemetryJdbcModule/OpenTelemetryJdbcModule/#kotlin.Boolean/PointingToDeclaration/misk-opentelemetry-jdbc/misk.opentelemetry.jdbc/-open-telemetry-jdbc-module/-open-telemetry-jdbc-module.md
+$dokka.location:misk.opentelemetry.jdbc/OpenTelemetryJdbcModule/equals/#kotlin.Any?/PointingToDeclaration/misk-opentelemetry-jdbc/misk.opentelemetry.jdbc/-open-telemetry-jdbc-module/equals.md
+$dokka.location:misk.opentelemetry.jdbc/OpenTelemetryJdbcModule/hashCode/#/PointingToDeclaration/misk-opentelemetry-jdbc/misk.opentelemetry.jdbc/-open-telemetry-jdbc-module/hash-code.md
+misk.opentelemetry.jdbc
