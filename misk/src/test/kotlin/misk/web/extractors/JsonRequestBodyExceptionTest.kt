@@ -57,6 +57,25 @@ internal class JsonRequestBodyExceptionTest {
     assertThat(response.code).isEqualTo(200)
   }
 
+  @Test
+  fun `null JSON body for non-null RequestBody returns 400 Bad Request`() {
+    val response = postJson("/echo", "null")
+    assertThat(response.code).isEqualTo(HTTP_BAD_REQUEST)
+  }
+
+  @Test
+  fun `null JSON body for nullable RequestBody returns 200 OK`() {
+    val response = postJson("/echo-nullable", "null")
+    assertThat(response.code).isEqualTo(200)
+    assertThat(response.body.string()).isEqualTo("null")
+  }
+
+  @Test
+  fun `JSON object with null or omitted nullable field returns 200 OK`() {
+    assertThat(postJson("/optional-field", """{"token":null}""").code).isEqualTo(200)
+    assertThat(postJson("/optional-field", "{}").code).isEqualTo(200)
+  }
+
   private fun postJson(path: String, body: String): okhttp3.Response {
     val httpClient = OkHttpClient()
     val request = Request.Builder()
@@ -68,6 +87,8 @@ internal class JsonRequestBodyExceptionTest {
 
   data class EchoRequest(val name: String, val count: Int)
 
+  data class OptionalFieldRequest(val token: String?)
+
   class EchoAction @Inject constructor() : WebAction {
     @Post("/echo")
     @RequestContentType(MediaTypes.APPLICATION_JSON)
@@ -77,11 +98,31 @@ internal class JsonRequestBodyExceptionTest {
     }
   }
 
+  class NullableEchoAction @Inject constructor() : WebAction {
+    @Post("/echo-nullable")
+    @RequestContentType(MediaTypes.APPLICATION_JSON)
+    @ResponseContentType(MediaTypes.APPLICATION_JSON)
+    fun echo(@RequestBody request: EchoRequest?): String {
+      return request?.name ?: "null"
+    }
+  }
+
+  class OptionalFieldAction @Inject constructor() : WebAction {
+    @Post("/optional-field")
+    @RequestContentType(MediaTypes.APPLICATION_JSON)
+    @ResponseContentType(MediaTypes.APPLICATION_JSON)
+    fun echo(@RequestBody request: OptionalFieldRequest): OptionalFieldRequest {
+      return request
+    }
+  }
+
   class TestModule : KAbstractModule() {
     override fun configure() {
       install(WebServerTestingModule())
       install(MiskTestingServiceModule())
       install(WebActionModule.create<EchoAction>())
+      install(WebActionModule.create<NullableEchoAction>())
+      install(WebActionModule.create<OptionalFieldAction>())
     }
   }
 }
