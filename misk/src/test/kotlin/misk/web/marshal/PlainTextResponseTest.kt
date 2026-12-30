@@ -14,6 +14,7 @@ import misk.web.WebTestClient
 import misk.web.actions.WebAction
 import misk.web.mediatype.MediaTypes
 import misk.web.toResponseBody
+import okhttp3.Headers.Companion.headersOf
 import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
 import org.assertj.core.api.Assertions.assertThat
@@ -65,6 +66,29 @@ internal class PlainTextResponseTest {
     assertThat(get("/response/as-wrapped-response-body")).isEqualTo("as-response-body")
   }
 
+  @Test
+  fun returnAsStringWithDeclaredCharset() {
+    val response = webTestClient.get("/response/as-latin1-string").response
+    assertThat(response.code).isEqualTo(200)
+    assertThat(response.header("Content-Type")).isEqualTo("text/plain;charset=iso-8859-1")
+    assertThat(response.body.bytes()).isEqualTo(byteArrayOf(0xe9.toByte()))
+  }
+
+  @Test
+  fun returnAsStringResponseWithDynamicCharsetHeader() {
+    val response = webTestClient.get("/response/as-dynamic-latin1-string").response
+    assertThat(response.code).isEqualTo(200)
+    assertThat(response.header("Content-Type")).isEqualTo("text/plain;charset=iso-8859-1")
+    assertThat(response.body.bytes()).isEqualTo(byteArrayOf(0xe9.toByte()))
+  }
+
+  @Test
+  fun returnAsStringWithUnknownCharsetFallsBackToUtf8() {
+    val response = webTestClient.get("/response/as-unknown-charset-string").response
+    assertThat(response.code).isEqualTo(200)
+    assertThat(response.body.bytes()).isEqualTo("é".toByteArray(Charsets.UTF_8))
+  }
+
   class ReturnAsObject @Inject constructor() : WebAction {
     @Get("/response/as-object")
     @ResponseContentType(MediaTypes.TEXT_PLAIN_UTF8)
@@ -111,6 +135,24 @@ internal class PlainTextResponseTest {
     fun call() = Response("as-response-body".encodeUtf8())
   }
 
+  class ReturnAsLatin1String @Inject constructor() : WebAction {
+    @Get("/response/as-latin1-string")
+    @ResponseContentType("text/plain;charset=iso-8859-1")
+    fun call(): String = "é"
+  }
+
+  class ReturnAsDynamicLatin1String @Inject constructor() : WebAction {
+    @Get("/response/as-dynamic-latin1-string")
+    fun call(): Response<String> =
+      Response(body = "é", headers = headersOf("Content-Type", "text/plain;charset=iso-8859-1"))
+  }
+
+  class ReturnAsUnknownCharsetString @Inject constructor() : WebAction {
+    @Get("/response/as-unknown-charset-string")
+    @ResponseContentType("text/plain;charset=invalid-charset")
+    fun call(): String = "é"
+  }
+
   class TestModule : KAbstractModule() {
     override fun configure() {
       install(WebServerTestingModule())
@@ -123,6 +165,9 @@ internal class PlainTextResponseTest {
       install(WebActionModule.create<ReturnAsStringResponse>())
       install(WebActionModule.create<ReturnAsByteStringResponse>())
       install(WebActionModule.create<ReturnAsResponseBodyResponse>())
+      install(WebActionModule.create<ReturnAsLatin1String>())
+      install(WebActionModule.create<ReturnAsDynamicLatin1String>())
+      install(WebActionModule.create<ReturnAsUnknownCharsetString>())
     }
   }
 
